@@ -25,10 +25,14 @@ class CierreMensual:
         self, mes: Mes, cerrado_en: datetime, liquidaciones: Iterable[LiquidacionAsistente]
     ) -> None:
         self._mes = de_tipo(mes, Mes, "mes")
+        de_tipo(cerrado_en, datetime, "cerrado_en")
         if not mes.termino_en(cerrado_en):
             raise MesNoTerminado(f"El mes {mes} todavía no ha terminado; no se puede cerrar.")
         self._cerrado_en = cerrado_en
-        lista = sorted(liquidaciones, key=lambda li: (li.nombre, li.asistente_id))
+        lista = list(liquidaciones)
+        if not all(isinstance(li, LiquidacionAsistente) for li in lista):
+            raise DatoInvalido("Un cierre solo contiene liquidaciones de asistentes.")
+        lista.sort(key=lambda li: (li.nombre, li.asistente_id))
         ids = [li.asistente_id for li in lista]
         if len(ids) != len(set(ids)):
             raise DatoInvalido("Un cierre tiene a lo sumo una liquidación por asistente.")

@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from compulab.dominio.comun.dinero import Dinero
 from compulab.dominio.comun.errores import DatoInvalido, SinTarifarioVigente
-from compulab.dominio.comun.validacion import texto_requerido
+from compulab.dominio.comun.validacion import de_tipo, texto_requerido
 from compulab.dominio.horario.asistente import Categoria
 
 CIEN = Decimal(100)
@@ -32,10 +32,17 @@ class Tarifario:
         porcentaje_recargo: Decimal,
     ) -> None:
         self._id = texto_requerido(id, "id")
+        de_tipo(vigente_desde, date, "vigente_desde")
+        if vigente_hasta is not None:
+            de_tipo(vigente_hasta, date, "vigente_hasta")
         if vigente_hasta is not None and vigente_hasta < vigente_desde:
             raise DatoInvalido("La vigencia del tarifario termina antes de empezar.")
         self._desde = vigente_desde
         self._hasta = vigente_hasta
+        if not all(isinstance(c, Categoria) for c in tarifas_por_hora):
+            raise DatoInvalido("Solo hay tarifas para las categorías de asistente.")
+        if not all(isinstance(t, Dinero) for t in tarifas_por_hora.values()):
+            raise DatoInvalido("Cada tarifa por hora debe ser un monto de Dinero.")
         faltantes = set(Categoria) - set(tarifas_por_hora)
         if faltantes:
             raise DatoInvalido(f"Falta la tarifa de la categoría {sorted(faltantes)}.")

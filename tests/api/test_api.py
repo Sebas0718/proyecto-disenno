@@ -81,6 +81,29 @@ def test_reservar_y_ver_la_ocupacion(cliente):
     assert len(ocupacion["franjas_abiertas"]) == 1
 
 
+def test_registrar_llegada_deja_la_reserva_en_uso(tmp_path):
+    esc = Escenario()
+    esc.con_asistente(asistente("A1", tope=10))
+    esc.con_turno(en(dia(0), 8, 12), asistente_id="A1")
+    contenedor = construir_contenedor(esc.fabrica, esc.reloj, tmp_path, esc.directorio)
+    cliente = TestClient(crear_app(contenedor, liberar_en_segundo_plano=False))
+    reserva = {
+        "maquina_id": "M-LAB-1-1",
+        "inicio": f"{dia(0).isoformat()}T09:00",
+        "fin": f"{dia(0).isoformat()}T10:00",
+    }
+    reserva_id = cliente.post("/api/reservas", json=reserva, headers=como("E1")).json()[
+        "reserva_id"
+    ]
+    esc.reloj.momento = en(dia(0), 9, 10).inicio  # llega justo a la hora
+
+    otro = cliente.post(f"/api/reservas/{reserva_id}/llegada", headers=como("E2"))
+    assert otro.status_code == 403
+    respuesta = cliente.post(f"/api/reservas/{reserva_id}/llegada", headers=como("E1"))
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"estado": "EN_USO"}
+
+
 def test_cerrar_mes_y_descargar_el_csv(cliente):
     respuesta = cliente.post("/api/cierres", json={"anio": 2026, "mes": 10}, headers=como("SOP"))
     assert respuesta.status_code == 201

@@ -5,16 +5,17 @@ constructor exige exactamente un ``asistente_id``.
 
 Máquina de estados (patrón State, versión simple con un Enum):
 
-    PENDIENTE_ACEPTACION --aceptar()--> CONFIRMADO
+    PENDIENTE_ACEPTACION --aceptar(ahora)--> CONFIRMADO   (solo antes de que empiece)
     PENDIENTE_ACEPTACION --rechazar()-> RECHAZADO
     (se crea CONFIRMADO directamente si el bloque estaba en la disponibilidad)
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 
-from compulab.dominio.comun.errores import DatoInvalido, TransicionInvalida
+from compulab.dominio.comun.errores import DatoInvalido, EnElPasado, TransicionInvalida
 from compulab.dominio.comun.tiempo import IntervaloTiempo
 from compulab.dominio.comun.validacion import de_tipo, texto_requerido
 
@@ -82,7 +83,14 @@ class Turno:
         """Solo un turno confirmado abre el laboratorio."""
         return self._estado is EstadoTurno.CONFIRMADO
 
-    def aceptar(self) -> None:
+    def aceptar(self, ahora: datetime) -> None:
+        """El asistente acepta un turno fuera de su disponibilidad declarada.
+
+        Solo antes de que empiece: aceptar un turno que ya empezó (o pasó) no tiene
+        sentido, porque el laboratorio ya estuvo cerrado en esa franja.
+        """
+        if ahora >= self._intervalo.inicio:
+            raise EnElPasado("El turno ya empezó; no se puede aceptar.")
         self._salir_de_pendiente(EstadoTurno.CONFIRMADO)
 
     def rechazar(self) -> None:

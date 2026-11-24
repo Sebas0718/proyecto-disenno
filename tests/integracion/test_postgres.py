@@ -110,6 +110,12 @@ def test_cerrar_mes_y_el_cierre_es_inmutable_en_la_base(con_demo):
         caso.ejecutar(CerrarMesComando("SOP-1", 2026, 10))
     with con_demo() as uow, pytest.raises(psycopg.errors.IntegrityConstraintViolation):
         uow.cierres._c.execute("UPDATE liquidacion SET monto = 0")  # el trigger lo impide
+    with con_demo() as uow, pytest.raises(psycopg.errors.IntegrityConstraintViolation):
+        uow.cierres._c.execute(  # tampoco se le agrega una liquidación después de cerrado
+            "INSERT INTO liquidacion VALUES (2026, 10, 'A-04', 'Tardía', 'A', 60, 0, 0, 1000)"
+        )
+    with con_demo() as uow, pytest.raises(psycopg.errors.IntegrityConstraintViolation):
+        uow.cierres._c.execute("TRUNCATE liquidacion, cierre_mensual")
 
 
 def test_lo_no_confirmado_se_revierte(con_demo):

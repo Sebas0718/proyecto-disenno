@@ -91,6 +91,7 @@ CREATE TABLE reserva (
     estado         text NOT NULL CHECK (estado IN ('ACTIVA', 'EN_USO', 'LIBERADA', 'CANCELADA')),
     CHECK (fin > inicio),
     CHECK (fin - inicio <= interval '2 hours'),                 -- "no puede pasar de dos horas"
+    CHECK (inicio::date = fin::date),                           -- empieza y termina el mismo día
     -- Una máquina no se reserva dos veces en la misma franja.
     CONSTRAINT reserva_sin_traslape_en_maquina
         EXCLUDE USING gist (maquina_id WITH =, tsrange(inicio, fin) WITH &&)
@@ -176,3 +177,33 @@ CREATE TRIGGER cierre_mensual_inmutable
 CREATE TRIGGER liquidacion_inmutable
     BEFORE UPDATE OR DELETE ON liquidacion
     FOR EACH ROW EXECUTE FUNCTION impedir_modificar_mes_cerrado();
+
+-- Tampoco se le agregan liquidaciones a un mes ya cerrado: solo se aceptan en la
+-- misma transacción que creó el cierre (xmin de la fila = transacción actual).
+CREATE FUNCTION impedir_liquidacion_fuera_del_cierre() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM cierre_mensual c
+        WHERE c.anio = NEW.anio AND c.mes = NEW.mes
+          AND c.xmin::text = (pg_current_xact_id()::text::bigint % 4294967296)::text
+    ) THEN
+        RAISE EXCEPTION 'Un mes cerrado no se modifica (liquidación nueva en %-%).', NEW.anio, NEW.mes
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER liquidacion_solo_al_cerrar
+    BEFORE INSERT ON liquidacion
+    FOR EACH ROW EXECUTE FUNCTION impedir_liquidacion_fuera_del_cierre();
+
+-- Y no se borran de un golpe con TRUNCATE (que no dispara los triggers por fila).
+CREATE TRIGGER cierre_mensual_sin_truncate
+    BEFORE TRUNCATE ON cierre_mensual
+    FOR EACH STATEMENT EXECUTE FUNCTION impedir_modificar_mes_cerrado();
+
+CREATE TRIGGER liquidacion_sin_truncate
+    BEFORE TRUNCATE ON liquidacion
+    FOR EACH STATEMENT EXECUTE FUNCTION impedir_modificar_mes_cerrado();

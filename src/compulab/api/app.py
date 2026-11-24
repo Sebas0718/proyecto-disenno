@@ -37,6 +37,7 @@ from compulab.api.esquemas import (
 )
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurnoComando
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMesComando
+from compulab.aplicacion.casos_uso.registrar_llegada import RegistrarLlegadaComando
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquinaComando
 from compulab.aplicacion.casos_uso.responder_turno import ResponderTurnoComando
 from compulab.dominio.comun.errores import (
@@ -177,7 +178,7 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
         )
         return {"estado": estado.value}
 
-    # --- Reservas (CU-15 y CU-16) -------------------------------------------------
+    # --- Reservas (CU-15, CU-16 y CU-16b) -----------------------------------------
     @app.get("/api/laboratorios/{laboratorio_id}/ocupacion")
     def ocupacion(laboratorio_id: str, fecha: date, usuario: Solicitante) -> dict[str, Any]:
         return ocupacion_json(consultas.ocupacion(laboratorio_id, fecha), usuario.id)
@@ -192,6 +193,13 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
             "estado": resultado.estado.value,
             "limite_de_llegada": resultado.limite_de_llegada.isoformat(),
         }
+
+    @app.post("/api/reservas/{reserva_id}/llegada")
+    def registrar_llegada(reserva_id: str, usuario: Solicitante) -> dict[str, str]:
+        estado = contenedor.registrar_llegada.ejecutar(
+            RegistrarLlegadaComando(usuario.id, reserva_id)
+        )
+        return {"estado": estado.value}
 
     @app.get("/api/mis-reservas")
     def mis_reservas(usuario: Solicitante) -> list[dict[str, Any]]:

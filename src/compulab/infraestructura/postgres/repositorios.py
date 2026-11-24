@@ -267,6 +267,10 @@ class RepositorioReservasPostgres(_Base):
         assert fila is not None
         return fila["id"]
 
+    def obtener(self, reserva_id: str) -> Reserva | None:
+        fila = self._uno("SELECT * FROM reserva WHERE id = %s", (reserva_id,))
+        return _reserva(fila) if fila else None
+
     def agregar(self, reserva: Reserva) -> None:
         with _traducir_restricciones():
             self._c.execute(

@@ -20,6 +20,7 @@ from pathlib import Path
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurno
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMes
 from compulab.aplicacion.casos_uso.liberar_reservas import LiberarReservasNoPresentadas
+from compulab.aplicacion.casos_uso.registrar_llegada import RegistrarLlegada
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquina
 from compulab.aplicacion.casos_uso.responder_turno import ResponderTurnoPendiente
 from compulab.aplicacion.consultas import Consultas
@@ -45,6 +46,7 @@ class Contenedor:
     asignar_turno: AsignarTurno
     responder_turno: ResponderTurnoPendiente
     reservar_maquina: ReservarMaquina
+    registrar_llegada: RegistrarLlegada
     liberar_reservas: LiberarReservasNoPresentadas
     cerrar_mes: CerrarMes
 
@@ -63,8 +65,9 @@ def construir_contenedor(
         reloj=reloj,
         consultas=Consultas(fabrica_uow),
         asignar_turno=AsignarTurno(fabrica_uow, directorio, reloj, notificador),
-        responder_turno=ResponderTurnoPendiente(fabrica_uow, directorio, notificador),
+        responder_turno=ResponderTurnoPendiente(fabrica_uow, directorio, reloj, notificador),
         reservar_maquina=ReservarMaquina(fabrica_uow, directorio, reloj),
+        registrar_llegada=RegistrarLlegada(fabrica_uow, directorio, reloj),
         liberar_reservas=LiberarReservasNoPresentadas(fabrica_uow, reloj),
         cerrar_mes=CerrarMes(
             fabrica_uow, directorio, reloj, notificador, ExportadorCsvBecas(carpeta_archivos)

@@ -1,10 +1,14 @@
-"""Pruebas del contrato CO-02 reservarMaquina (CU-15) y de CU-16 liberación."""
+"""Pruebas del contrato CO-02 reservarMaquina (CU-15), de CU-16 liberación y de CU-16b llegada."""
 
 from datetime import datetime, timedelta
 
 import pytest
 
 from compulab.aplicacion.casos_uso.liberar_reservas import LiberarReservasNoPresentadas
+from compulab.aplicacion.casos_uso.registrar_llegada import (
+    RegistrarLlegada,
+    RegistrarLlegadaComando,
+)
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquina, ReservarMaquinaComando
 from compulab.dominio.comun.errores import (
     EnElPasado,
@@ -17,6 +21,7 @@ from compulab.dominio.comun.errores import (
     NoEncontrado,
     ReservaActivaExistente,
     ReservaMuyLarga,
+    TransicionInvalida,
 )
 from compulab.dominio.horario.turno import EstadoTurno
 from compulab.dominio.reservas.reserva import EstadoReserva
@@ -183,3 +188,47 @@ def test_ext_11a_si_no_se_presenta_en_15_minutos_se_libera_y_la_maquina_queda_li
     assert esc.almacen.reservas[reserva_id].estado is EstadoReserva.LIBERADA
     # La máquina vuelve a estar disponible para quien llegue.
     assert reservar(esc, inicio + timedelta(minutes=20), fin, solicitante_id="E2").reserva_id
+
+
+# --- CU-16b Registrar llegada (lo que evita la liberación de 11a) ---------------------
+
+
+def llegar(esc: Escenario, reserva_id: str, solicitante: str = "E1"):
+    caso = RegistrarLlegada(esc.fabrica, esc.directorio, esc.reloj)
+    return caso.ejecutar(RegistrarLlegadaComando(solicitante, reserva_id))
+
+
+def test_cu16b_si_llega_a_tiempo_la_reserva_queda_en_uso_y_no_se_libera(esc):
+    inicio, fin = franja(0, 9, 11)
+    reserva_id = reservar(esc, inicio, fin).reserva_id
+
+    esc.reloj.momento = inicio + timedelta(minutes=10)
+    assert llegar(esc, reserva_id) is EstadoReserva.EN_USO
+
+    esc.reloj.momento = inicio + timedelta(minutes=30)
+    assert LiberarReservasNoPresentadas(esc.fabrica, esc.reloj).ejecutar() == 0
+    assert esc.almacen.reservas[reserva_id].estado is EstadoReserva.EN_USO
+
+
+@pytest.mark.parametrize("minutos", [-5, 15])
+def test_cu16b_la_llegada_solo_se_registra_en_los_primeros_15_minutos(esc, minutos):
+    inicio, fin = franja(0, 9, 11)
+    reserva_id = reservar(esc, inicio, fin).reserva_id
+    esc.reloj.momento = inicio + timedelta(minutes=minutos)
+    with pytest.raises(TransicionInvalida):
+        llegar(esc, reserva_id)
+    assert esc.almacen.reservas[reserva_id].estado is EstadoReserva.ACTIVA
+
+
+def test_cu16b_solo_quien_reservo_registra_su_llegada(esc):
+    inicio, fin = franja(0, 9, 11)
+    reserva_id = reservar(esc, inicio, fin).reserva_id
+    esc.reloj.momento = inicio
+    with pytest.raises(NoAutorizado):
+        llegar(esc, reserva_id, solicitante="E2")
+    assert esc.almacen.reservas[reserva_id].estado is EstadoReserva.ACTIVA
+
+
+def test_cu16b_la_reserva_no_existe(esc):
+    with pytest.raises(NoEncontrado):
+        llegar(esc, "R-NO-EXISTE")

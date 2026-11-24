@@ -93,9 +93,22 @@ export async function mostrar(contenedor, contexto) {
         tarjeta({ titulo: "Mis reservas", id: "mis-reservas" },
           lista(mias, (r) =>
             el("li", {}, el("strong", {}, `${fechaCorta(r.inicio)} ${hora(r.inicio)}–${hora(r.fin)}`), ` · ${r.maquina_id.replace("M-", "")} `, insigniaEstado(r.estado),
-              r.estado === "ACTIVA" ? el("p", { clase: "ayuda" }, `Preséntese antes de las ${hora(r.limite_de_llegada)} o se libera sola.`) : null),
+              r.estado === "ACTIVA" ? el("p", { clase: "ayuda" }, `Preséntese antes de las ${hora(r.limite_de_llegada)} o se libera sola.`) : null,
+              r.estado === "ACTIVA" && isoFecha(aFecha(r.inicio)) === hoy ? botonLlegada(r, recargar) : null),
           "Todavía no tiene reservas.")))),
   );
+}
+
+// CU-16b: el estudiante confirma desde el celular que ya está en la máquina. Si no lo
+// hace en los primeros 15 minutos, la reserva se libera sola (CU-16).
+function botonLlegada(reserva, recargar) {
+  const boton = el("button", { type: "button", clase: "boton boton--primario" }, "Ya llegué");
+  boton.addEventListener("click", () => conBotonOcupado(boton, async () => {
+    await api.registrarLlegada(reserva.id);
+    avisar("Llegada registrada", "La máquina queda a su nombre hasta el final de la reserva.");
+    await recargar();
+  }));
+  return el("div", { clase: "acciones" }, boton);
 }
 
 function formularioReserva(ocupacion, desde, recargar) {

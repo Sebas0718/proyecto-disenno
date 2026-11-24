@@ -7,6 +7,7 @@ import pytest
 
 from compulab.dominio.comun.errores import (
     DatoInvalido,
+    EnElPasado,
     TopeSemanalExcedido,
     TransicionInvalida,
 )
@@ -26,6 +27,12 @@ class TestDisponibilidad:
     def test_bloque_debe_terminar_despues_de_empezar(self):
         with pytest.raises(DatoInvalido):
             BloqueDisponible(DiaSemana.LUNES, time(10), time(9))
+
+    def test_bloque_y_disponibilidad_validan_sus_tipos(self):
+        with pytest.raises(DatoInvalido):
+            BloqueDisponible(DiaSemana.LUNES, "08:00", time(10))
+        with pytest.raises(DatoInvalido):
+            Disponibilidad(["lunes de 8 a 10"])
 
     def test_incluye_solo_el_dia_y_las_horas_declaradas(self):
         disponibilidad = Disponibilidad([BloqueDisponible(DiaSemana.LUNES, time(8), time(12))])
@@ -85,10 +92,16 @@ class TestTurno:
     def test_solo_un_pendiente_se_acepta_o_rechaza(self):
         t = Turno("T", "LAB-1", "A1", en(dia(0), 8, 10), EstadoTurno.PENDIENTE_ACEPTACION, "CL1")
         assert t.vigente and not t.confirmado
-        t.aceptar()
+        t.aceptar(AHORA)
         assert t.confirmado
         with pytest.raises(TransicionInvalida):
             t.rechazar()
+
+    def test_no_se_acepta_un_turno_que_ya_empezo(self):
+        t = Turno("T", "LAB-1", "A1", en(dia(0), 8, 10), EstadoTurno.PENDIENTE_ACEPTACION, "CL1")
+        with pytest.raises(EnElPasado):
+            t.aceptar(t.intervalo.inicio)
+        assert t.estado is EstadoTurno.PENDIENTE_ACEPTACION
 
     def test_un_rechazado_deja_de_estar_vigente(self):
         t = Turno("T", "LAB-1", "A1", en(dia(0), 8, 10), EstadoTurno.PENDIENTE_ACEPTACION, "CL1")

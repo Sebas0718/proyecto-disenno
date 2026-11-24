@@ -52,7 +52,7 @@ def asignar(esc: Escenario, **cambios) -> object:
 
 
 def responder(esc: Escenario, turno_id: str, acepta: bool, solicitante: str = "A1"):
-    caso = ResponderTurnoPendiente(esc.fabrica, esc.directorio, esc.notificador)
+    caso = ResponderTurnoPendiente(esc.fabrica, esc.directorio, esc.reloj, esc.notificador)
     return caso.ejecutar(ResponderTurnoComando(solicitante, turno_id, acepta))
 
 
@@ -211,6 +211,23 @@ def test_ext_9a4_no_se_responde_un_turno_que_no_esta_pendiente(esc):
     confirmado = esc.con_turno(en(dia(0), 8, 10))
     with pytest.raises(TransicionInvalida):
         responder(esc, confirmado.id, acepta=False)
+
+
+@pytest.mark.parametrize("estado", [EstadoAsistente.RENUNCIO, EstadoAsistente.DADO_DE_BAJA])
+def test_ext_9a5_un_asistente_inactivo_no_puede_aceptar(esc, estado):
+    pendiente = esc.con_turno(en(dia(5), 9, 11), estado=EstadoTurno.PENDIENTE_ACEPTACION)
+    esc.con_asistente(asistente("A1", estado=estado))
+    with pytest.raises(AsistenteInactivo):
+        responder(esc, pendiente.id, acepta=True)
+    assert esc.almacen.turnos[pendiente.id].estado is EstadoTurno.PENDIENTE_ACEPTACION
+
+
+def test_ext_9a6_no_se_acepta_un_turno_que_ya_empezo(esc):
+    pendiente = esc.con_turno(en(dia(5), 9, 11), estado=EstadoTurno.PENDIENTE_ACEPTACION)
+    esc.reloj.momento = pendiente.intervalo.inicio
+    with pytest.raises(EnElPasado):
+        responder(esc, pendiente.id, acepta=True)
+    assert esc.almacen.turnos[pendiente.id].estado is EstadoTurno.PENDIENTE_ACEPTACION
 
 
 # --- Precondición ----------------------------------------------------------------------

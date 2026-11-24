@@ -39,6 +39,8 @@ class BloqueDisponible:
     def __post_init__(self) -> None:
         if not isinstance(self.dia, DiaSemana):
             raise DatoInvalido("El día del bloque debe ser un DiaSemana.")
+        if not isinstance(self.hora_inicio, time) or not isinstance(self.hora_fin, time):
+            raise DatoInvalido("Un bloque disponible necesita hora de inicio y de fin.")
         if self.hora_fin <= self.hora_inicio:
             raise DatoInvalido("Un bloque disponible debe terminar después de empezar.")
 
@@ -47,7 +49,10 @@ class Disponibilidad:
     """Conjunto de bloques declarados. Es inmutable una vez creado."""
 
     def __init__(self, bloques: Iterable[BloqueDisponible]) -> None:
-        self._bloques = tuple(sorted(set(bloques), key=lambda b: (b.dia, b.hora_inicio)))
+        lista = list(bloques)
+        if not all(isinstance(b, BloqueDisponible) for b in lista):
+            raise DatoInvalido("La disponibilidad solo admite bloques disponibles.")
+        self._bloques = tuple(sorted(set(lista), key=lambda b: (b.dia, b.hora_inicio)))
 
     @property
     def bloques(self) -> tuple[BloqueDisponible, ...]:

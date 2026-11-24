@@ -34,6 +34,16 @@ class TestTarifario:
         with pytest.raises(DatoInvalido):
             Tarifario("T", date(2026, 1, 1), None, TARIFAS, Decimal(-1))
 
+    def test_tipos_de_vigencia_y_de_tarifas(self):
+        with pytest.raises(DatoInvalido):
+            Tarifario("T", "2026-01-01", None, TARIFAS, Decimal(50))
+        with pytest.raises(DatoInvalido):
+            Tarifario("T", date(2026, 1, 1), None, {**TARIFAS, Categoria.A: 1000}, Decimal(50))
+        with pytest.raises(DatoInvalido):
+            Tarifario(
+                "T", date(2026, 1, 1), None, {**TARIFAS, "C": TARIFAS[Categoria.A]}, Decimal(50)
+            )
+
     def test_factor_de_recargo(self):
         assert Tarifario("T", date(2026, 1, 1), None, TARIFAS, Decimal(50)).factor_de_recargo == (
             Decimal("1.5")
@@ -59,6 +69,11 @@ class TestAsistenciaYRecargo:
         with pytest.raises(DatoInvalido):
             momento = datetime(2026, 10, 6, 8)
             Asistencia("AS", "T", "A1", momento, momento, momento)
+
+    def test_las_marcas_son_del_dia_del_turno(self):
+        turno = datetime(2026, 10, 6, 8)
+        with pytest.raises(DatoInvalido):
+            Asistencia("AS", "T", "A1", turno, datetime(2026, 10, 7, 8), datetime(2026, 10, 7, 9))
 
     @pytest.mark.parametrize(
         ("inicio", "esperado"),
@@ -92,6 +107,14 @@ class TestLiquidacionYCierre:
         with pytest.raises(DatoInvalido):
             self.liquidacion(minutos_no_pagados=-1)
 
+    @pytest.mark.parametrize(
+        "cambio",
+        [{"asistente_id": " "}, {"nombre": ""}, {"categoria": "A"}, {"monto": Decimal(1000)}],
+    )
+    def test_datos_obligatorios_y_tipos(self, cambio):
+        with pytest.raises(DatoInvalido):
+            self.liquidacion(**cambio)
+
     def test_sin_horas_pagadas_no_hay_monto(self):
         with pytest.raises(DatoInvalido):
             self.liquidacion(minutos_base=0)
@@ -99,6 +122,12 @@ class TestLiquidacionYCierre:
     def test_cierre_solo_de_un_mes_terminado(self):
         with pytest.raises(MesNoTerminado):
             CierreMensual(Mes(2026, 10), datetime(2026, 10, 31, 12), [])
+
+    def test_cierre_valida_la_fecha_y_las_liquidaciones(self):
+        with pytest.raises(DatoInvalido):
+            CierreMensual(Mes(2026, 10), "2026-11-01", [])
+        with pytest.raises(DatoInvalido):
+            CierreMensual(Mes(2026, 10), datetime(2026, 11, 1), ["no es una liquidación"])
 
     def test_cierre_una_liquidacion_por_asistente(self):
         with pytest.raises(DatoInvalido):

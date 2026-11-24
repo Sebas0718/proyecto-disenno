@@ -38,7 +38,10 @@ async function pedir(metodo, ruta, cuerpo) {
   } catch {
     /* respuesta sin cuerpo JSON */
   }
-  const mensaje = datos.mensaje || datos.detail?.[0]?.msg || datos.detail || "Ocurrió un error inesperado.";
+  // Los errores de validación de FastAPI (422) traen "detail" como lista y en inglés:
+  // se muestra un mensaje propio en español en vez de pasarlos tal cual.
+  const validacion = Array.isArray(datos.detail) ? "Revise los datos: hay un campo vacío o con un formato que no es válido." : null;
+  const mensaje = datos.mensaje || validacion || datos.detail || "Ocurrió un error inesperado.";
   throw new ErrorDeApi(respuesta.status, datos.codigo || `HTTP-${respuesta.status}`, String(mensaje));
 }
 
@@ -53,6 +56,7 @@ export const api = {
   responderTurno: (id, acepta) => pedir("POST", `/turnos/${id}/respuesta`, { acepta }),
   ocupacion: (lab, fecha) => pedir("GET", `/laboratorios/${lab}/ocupacion?fecha=${fecha}`),
   reservar: (datos) => pedir("POST", "/reservas", datos),
+  registrarLlegada: (id) => pedir("POST", `/reservas/${id}/llegada`),
   misReservas: () => pedir("GET", "/mis-reservas"),
   cierres: () => pedir("GET", "/cierres"),
   cierre: (anio, mes) => pedir("GET", `/cierres/${anio}/${mes}`),

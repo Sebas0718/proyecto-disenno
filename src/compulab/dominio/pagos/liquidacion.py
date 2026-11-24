@@ -24,6 +24,7 @@ from decimal import Decimal
 from compulab.dominio.comun.dinero import Dinero
 from compulab.dominio.comun.errores import DatoInvalido
 from compulab.dominio.comun.tiempo import Mes, SemanaISO
+from compulab.dominio.comun.validacion import de_tipo, texto_requerido
 from compulab.dominio.horario.asistente import Asistente, Categoria
 from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.recargo import PoliticaDeRecargo, RecargoNocturnoOFinDeSemana
@@ -50,6 +51,10 @@ class LiquidacionAsistente:
     monto: Dinero
 
     def __post_init__(self) -> None:
+        texto_requerido(self.asistente_id, "asistente_id")
+        texto_requerido(self.nombre, "nombre")
+        de_tipo(self.categoria, Categoria, "categoria")
+        de_tipo(self.monto, Dinero, "monto")
         minutos = (self.minutos_base, self.minutos_con_recargo, self.minutos_no_pagados)
         if any(not isinstance(m, int) or m < 0 for m in minutos):
             raise DatoInvalido("Las horas de una liquidación no pueden ser negativas.")

@@ -156,6 +156,9 @@ class _RepositorioReservas:
     def siguiente_id(self) -> str:
         return self._a.siguiente_id("R")
 
+    def obtener(self, reserva_id: str) -> Reserva | None:
+        return self._a.reservas.get(reserva_id)
+
     def agregar(self, reserva: Reserva) -> None:
         for otra in self._a.reservas.values():
             if (

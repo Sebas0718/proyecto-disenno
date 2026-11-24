@@ -16,7 +16,8 @@ from compulab.dominio.comun.validacion import texto_requerido
 
 
 class Asistencia:
-    """Invariantes: salida posterior a la entrada, y ambas el mismo día."""
+    """Invariantes: salida posterior a la entrada, ambas el mismo día, y ese día es el
+    del turno programado (hora local, sin zona horaria)."""
 
     def __init__(
         self,
@@ -32,10 +33,14 @@ class Asistencia:
         self._asistente_id = texto_requerido(asistente_id, "asistente_id")
         if not isinstance(inicio_programado, datetime):
             raise DatoInvalido("Falta el inicio programado del turno.")
+        if inicio_programado.tzinfo is not None:
+            raise DatoInvalido("Las horas se manejan en hora local, sin zona horaria.")
         self._inicio_programado = inicio_programado
         self._trabajado = IntervaloTiempo(entrada, salida)
         if entrada.date() != salida.date():
             raise DatoInvalido("La entrada y la salida deben ser del mismo día.")
+        if entrada.date() != inicio_programado.date():
+            raise DatoInvalido("Las marcas de entrada y salida son del día del turno.")
 
     @property
     def id(self) -> str:
