@@ -23,7 +23,7 @@ flowchart TB
     end
 
     subgraph aplicacion["compulab.aplicacion"]
-      CU[Casos de uso<br/>AsignarTurno · ResponderTurnoPendiente<br/>ReservarMaquina · LiberarReservasNoPresentadas · CerrarMes]
+      CU[Casos de uso<br/>AsignarTurno · ResponderTurnoPendiente<br/>ReservarMaquina · RegistrarLlegada · LiberarReservasNoPresentadas · CerrarMes]
       CON[Consultas]
       P{{Puertos<br/>UnidadDeTrabajo · Repositorio* · Reloj<br/>Notificador · DirectorioInstitucional · ExportadorPlanilla}}
       CU --> P
@@ -69,7 +69,7 @@ flowchart TB
 | `aplicacion.consultas` | Lecturas para las pantallas, con permisos | Métodos de consulta | `UnidadDeTrabajo` |
 | `aplicacion.puertos` | Contratos (Protocol) con el exterior | Interfaces | — |
 | `dominio.horario` | Reglas de asignación: traslape, tope, disponibilidad, actividad y un responsable | `PoliticaDeAsignacion` | `dominio.comun` |
-| `dominio.reservas` | Reglas de reserva: abierto, 2 h, 1 activa, 6 h, máquina libre y en servicio; liberación a los 15 min | `PoliticaDeReserva`, `Reserva` | `comun`, `horario.Turno` |
+| `dominio.reservas` | Reglas de reserva: abierto, 2 h, 1 activa, 6 h, máquina libre y en servicio; llegada y liberación a los 15 min | `PoliticaDeReserva`, `Reserva` | `comun`, `horario.Turno` |
 | `dominio.pagos` | Cálculo del pago: tope semanal, recargo, tarifas vigentes; cierre inmutable | `LiquidadorMensual`, `CierreMensual` | `comun`, `horario.Asistente` |
 | `dominio.comun` | Tiempo, dinero, usuarios y permisos, errores | Objetos de valor | Solo la biblioteca estándar |
 | `infraestructura.postgres` | Persistencia transaccional y traducción de restricciones a errores de dominio | Implementa los repositorios y `UnidadDeTrabajo` | psycopg, PostgreSQL |
@@ -85,7 +85,7 @@ Están definidas en `src/compulab/aplicacion/puertos.py`:
 |--------|-------------|-------------|
 | `UnidadDeTrabajo` | `__enter__`, `__exit__`, `confirmar()` y los 8 repositorios | `UnidadDeTrabajoPostgres`, `UnidadDeTrabajoEnMemoria` |
 | `RepositorioTurnos` | `siguiente_id`, `obtener`, `agregar`, `actualizar`, `del_asistente_en`, `del_laboratorio_en`, `pendientes_del_asistente` | Postgres, memoria |
-| `RepositorioReservas` | `siguiente_id`, `agregar`, `actualizar`, `de_maquina_en`, `del_estudiante_en`, `activas_del_estudiante`, `sin_presentarse` | Postgres, memoria |
+| `RepositorioReservas` | `siguiente_id`, `obtener`, `agregar`, `actualizar`, `de_maquina_en`, `del_estudiante_en`, `activas_del_estudiante`, `sin_presentarse` | Postgres, memoria |
 | `RepositorioAsistentes` | `obtener(id, bloquear)`, `listar`, `agregar` | Postgres (`FOR UPDATE`), memoria |
 | `RepositorioAsistencias`, `RepositorioTarifarios`, `RepositorioCierres`, `RepositorioLaboratorios`, `RepositorioMaquinas` | Lecturas y altas | Postgres, memoria |
 | `Reloj` | `ahora()` | `RelojDelSistema`, `RelojFijo` (prueba) |
@@ -103,6 +103,7 @@ Están definidas en `src/compulab/aplicacion/puertos.py`:
 | `GET /api/asistentes?fecha=` | Carga semanal de cada asistente | Coordinadores |
 | `GET /api/mis-turnos` | Turnos propios | Asistente |
 | `POST /api/reservas` | CU-15 Reservar máquina | Estudiantes |
+| `POST /api/reservas/{id}/llegada` | CU-16b Registrar llegada ("Ya llegué") | El estudiante de la reserva |
 | `GET /api/laboratorios/{id}/ocupacion?fecha=` | Franjas abiertas y máquinas | Todos |
 | `GET /api/mis-reservas` | Reservas propias | Estudiantes |
 | `POST /api/cierres` | CU-19 Cerrar el mes | Coordinador de soporte |

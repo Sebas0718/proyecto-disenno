@@ -117,12 +117,12 @@ erDiagram
 |-------------|-------|------------|------------------------------|
 | `turno_sin_traslape_del_asistente` — `EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&) WHERE estado <> 'RECHAZADO'` | turno | Un asistente no tiene dos turnos simultáneos, en ningún laboratorio | `E-TRASLAPE` |
 | `turno_un_responsable_por_laboratorio` — ídem con `laboratorio_id` | turno | Un laboratorio no tiene dos turnos simultáneos | `E-LABORATORIO-CUBIERTO` |
-| `CHECK (inicio::date = fin::date)` | turno, asistencia | Empieza y termina el mismo día | — |
+| `CHECK (inicio::date = fin::date)` (en asistencia, `entrada::date = salida::date`) | turno, reserva, asistencia | Empieza y termina el mismo día (I-14) | — |
 | `reserva_sin_traslape_en_maquina` — `EXCLUDE … (maquina_id WITH =, tsrange WITH &&) WHERE estado IN ('ACTIVA','EN_USO')` | reserva | Una máquina no se reserva dos veces; las liberadas y canceladas no bloquean | `E-MAQUINA-OCUPADA` |
 | `CHECK (fin - inicio <= interval '2 hours')` | reserva | Máximo 2 horas | — |
-| `tarifario_sin_vigencias_traslapadas` — `EXCLUDE … (daterange(desde, hasta, '[]') WITH &&)` | tarifario | Hay un solo tarifario vigente por fecha | — |
+| `tarifario_sin_vigencias_traslapadas` — `EXCLUDE … (daterange(vigente_desde, vigente_hasta, '[]') WITH &&)` | tarifario | Hay un solo tarifario vigente por fecha | — |
 | `PRIMARY KEY (anio, mes)` | cierre_mensual | Un mes se cierra una vez | `E-MES-YA-CERRADO` |
-| Triggers `cierre_mensual_inmutable` y `liquidacion_inmutable` | cierre_mensual, liquidacion | "Un mes cerrado no se vuelve a calcular ni se corrige" | Error de integridad |
+| Triggers `cierre_mensual_inmutable` y `liquidacion_inmutable` (`BEFORE UPDATE OR DELETE`), `*_sin_truncate` (`BEFORE TRUNCATE`) y `liquidacion_solo_al_cerrar` (`BEFORE INSERT`: solo en la misma transacción que creó el cierre) | cierre_mensual, liquidacion | "Un mes cerrado no se vuelve a calcular ni se corrige" | Error de integridad |
 | `turno.asistente_id NOT NULL` | turno | "No existen turnos sin asistente" | — |
 
 **Qué es `EXCLUDE USING gist`.** Es una generalización de `UNIQUE`. En lugar de "no
@@ -152,12 +152,69 @@ de tiempo que se traslapan (`&&`).
 
 | Tabla | Columnas principales | CU |
 |-------|----------------------|----|
-| `convocatoria` | id, semestre, abre, cierra | CU-01 |
-| `postulacion` | id, convocatoria_id, estudiante_id, laboratorios[], estado | CU-02, CU-04 |
+| `convocatoria` | id, semestre, abre, cierra, estado; índice único parcial `(semestre) WHERE estado = 'ABIERTA'` | CU-01 |
+| `postulacion` | id, convocatoria_id, estudiante_id, estado | CU-02, CU-04 |
+| `laboratorio_postulado` | postulacion_id, laboratorio_id (PK compuesta) | CU-02 |
 | `bloque_postulado` | postulacion_id, dia_semana, hora_inicio, hora_fin | CU-02 |
 | `entrevista` | postulacion_id, entrevistador_id, fecha, resultado | CU-03 |
 | `oferta_turno` | id, turno_id, ofrecido_por, tomado_por, estado, vence_en | CU-09 a CU-12 |
 | `cambio_maquina` | maquina_id, estado, registrado_por, en | CU-17, CU-18 (historial para el reporte) |
+| `constancia_correccion` | id, anio, mes (FK a `cierre_mensual`), registrada_por, registrada_en, descripcion | CU-22 |
+
+Además, en el diseño completo el `CHECK` de `turno.estado` suma **SIN_CUBRIR**,
+**NO_CUBIERTO** y **CUBIERTO** (sección 9.5), y `asistente` guarda la `postulacion_id` de
+la que salió (para saber de qué semestre es). Los laboratorios postulados van en su
+propia tabla y no en una lista dentro de `postulacion`, por la misma razón que la
+disponibilidad (primera forma normal).
+
+```mermaid
+erDiagram
+    convocatoria ||--o{ postulacion : recibe
+    postulacion ||--o{ laboratorio_postulado : "le sirven"
+    laboratorio ||--o{ laboratorio_postulado : ""
+    postulacion ||--o{ bloque_postulado : declara
+    postulacion ||--o{ entrevista : tiene
+    postulacion |o--o| asistente : "crea al admitir"
+    turno ||--o{ oferta_turno : "se ofrece"
+    maquina ||--o{ cambio_maquina : historial
+    cierre_mensual ||--o{ constancia_correccion : "deja constancia"
+
+    convocatoria {
+        text id PK
+        text semestre
+        date abre
+        date cierra
+        text estado
+    }
+    postulacion {
+        text id PK
+        text convocatoria_id FK
+        text estudiante_id
+        text estado
+    }
+    entrevista {
+        text postulacion_id FK
+        text entrevistador_id
+        timestamp fecha
+        text resultado
+    }
+    oferta_turno {
+        text id PK
+        text turno_id FK
+        text ofrecido_por
+        text tomado_por
+        text estado
+        timestamp vence_en
+    }
+    constancia_correccion {
+        text id PK
+        smallint anio FK
+        smallint mes FK
+        text registrada_por
+        timestamp registrada_en
+        text descripcion
+    }
+```
 
 ## 15.6 Pruebas de la base
 
@@ -165,7 +222,7 @@ de tiempo que se traslapan (`&&`).
 (`prueba_xxxxxxxx`), aplica `001_esquema.sql` y lo borra al terminar. Verifica:
 
 - el mapeo de filas a objetos del dominio;
-- las tres restricciones `EXCLUDE`, *saltándose* el dominio a propósito;
-- el trigger de inmutabilidad;
+- las restricciones `EXCLUDE` de turnos y de máquina, *saltándose* el dominio a propósito;
+- los triggers de inmutabilidad (UPDATE, INSERT tardío y TRUNCATE);
 - el rollback de lo no confirmado;
-- dos casos de uso de punta a punta contra PostgreSQL real.
+- los **tres** casos de uso de punta a punta contra PostgreSQL real (asignar turno, reservar máquina y cerrar el mes).

@@ -2,7 +2,8 @@
 
 > **Plantilla.** Cada integrante copia este archivo como
 > `13-bitacora-<nombre>.md` y lo llena con su propio trabajo. Es personal: registra
-> lo que *usted* hizo, aprendió y decidió.
+> lo que *usted* hizo, aprendió y decidió. Después, agregue el enlace a su bitácora en
+> la tabla del índice ([README.md](README.md), fila 13).
 
 **Integrante:** ______________________  **Carné:** ____________
 

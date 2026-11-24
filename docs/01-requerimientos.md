@@ -22,14 +22,17 @@ máquinas y pago**.
 
 | Actor | Qué hace en el sistema | Qué ve |
 |-------|------------------------|--------|
-| **Coordinador de soporte** | Abre la convocatoria, entrevista, admite (categoría y tope) o rechaza, da de baja, fija tarifas, **cierra el mes** y resuelve excepciones | Todos los laboratorios |
-| **Coordinador de laboratorio** | Arma el horario de **su** laboratorio, aprueba o rechaza cambios de turno y revisa turnos sin cubrir | Solo su laboratorio |
+| **Coordinador de soporte** | Dirige la Coordinación de Soporte y es **también el coordinador de asistentes**: abre la convocatoria, entrevista, admite (categoría y tope) o rechaza, da de baja, fija tarifas, **cierra el mes** y resuelve lo que se sale de lo normal | Todos los laboratorios |
+| **Coordinador de laboratorio** | Hay **uno por laboratorio** y le responde al coordinador de soporte. Arma el horario de **su** laboratorio, aprueba o rechaza cambios de turno y revisa turnos sin cubrir | Solo su laboratorio |
 | **Asistente** | Declara su disponibilidad, acepta turnos fuera de ella, ofrece y toma turnos, marca entrada y salida | Sus turnos y los de su laboratorio |
 | **Estudiante** | Reserva una máquina y la usa | Las máquinas y los horarios abiertos |
 | Directorio institucional (Centro de Cómputo) | Sistema externo: dice quién es quién al entrar | — |
-| Oficina de Becas | Sistema externo: fija el tope semanal fuera del sistema y recibe cada mes el archivo de pago | — |
+| Oficina de Becas | Externa y **no usa el sistema**. Fija el tope semanal de cada asistente (el coordinador de soporte lo registra) y define el formato del archivo de pago que acepta | — |
+| Planilla | Externa. Cada mes **recibe el resultado del cierre** (el archivo en el formato que acepta Becas) y hace el pago, que queda fuera del sistema | — |
 
-Un asistente **también es estudiante**, así que puede reservar máquinas.
+Un asistente **también es estudiante**, así que puede reservar máquinas. Un asistente
+admitido queda **activo mientras dure el semestre** de su convocatoria; para el siguiente
+semestre se vuelve a postular.
 
 ## 1.3 Alcance
 
@@ -68,13 +71,13 @@ Un asistente **también es estudiante**, así que puede reservar máquinas.
 | RF-16 | Un turno que termina sin entrada queda no cubierto y se avisa al coordinador | "queda como no cubierto y el coordinador… tiene que enterarse" | CU-13, CU-14 |
 | RF-17 | Consultar por semana los turnos sin asignar y los no cubiertos | "El coordinador puede consultar, para cualquier semana…" | CU-14 |
 | RF-18 | Reservar una máquina solo en una franja con turno, máximo 2 h, una activa a la vez y 6 h por semana | "las reglas que la Coordinación de Soporte quiere…" | **CU-15** |
-| RF-19 | Liberar una reserva si no se presenta en 15 minutos | "si no se presenta dentro de los primeros quince minutos…" | **CU-16** |
-| RF-20 | Si un turno se cae, avisar a quienes reservaron en esa franja | "si el turno se cae… hay que avisarle a quien reservó" | CU-14, CU-17 |
+| RF-19 | Liberar una reserva si no se presenta en 15 minutos; el estudiante registra su llegada | "si no se presenta dentro de los primeros quince minutos…" | **CU-16, CU-16b** |
+| RF-20 | Si un turno se cae, cancelar las reservas de esa franja y avisar a quienes reservaron | "si el turno se cae… hay que avisarle a quien reservó" | CU-06, CU-13 |
 | RF-21 | Marcar una máquina fuera de servicio (cancela reservas futuras y avisa) o reparada | "El asistente de turno puede marcar una máquina como fuera de servicio" | CU-17 |
 | RF-22 | Reporte por laboratorio y semana de máquinas fuera de servicio y uso | "Al coordinador de soporte le interesa poder ver…" | CU-18 |
 | RF-23 | Cerrar el mes: consolidar las horas reales, aplicar tarifa y recargo, y dejar sin pagar lo que pasa del tope | "El primer día de cada mes se cierra el mes anterior" | **CU-19** |
 | RF-24 | Generar el archivo que acepta Becas | "El resultado del cierre se le entrega a Planilla" | **CU-19** |
-| RF-25 | Un mes cerrado no se recalcula ni se corrige | "Un mes cerrado no se vuelve a calcular ni se corrige" | **CU-19** |
+| RF-25 | Un mes cerrado no se recalcula ni se corrige; si hubo un error, se arregla fuera del sistema y se **deja constancia** | "si hubo un error, se arregla por fuera del sistema y se deja constancia" | **CU-19**, CU-22 |
 | RF-26 | Configurar las tarifas por categoría y el porcentaje de recargo, que cambian casi cada semestre | "se los cambian casi cada semestre y casi nunca con tiempo" | CU-20 |
 | RF-27 | Identificar a cada persona con el directorio institucional | "es el que dice quién es quién cuando alguien entra" | CU-21 |
 
@@ -111,3 +114,18 @@ El enunciado deja huecos. Estas decisiones se tomaron con el equipo y cada una t
 | I-11 | ¿Zona horaria? | Hora local de Costa Rica, sin cambio de horario | [0009](adr/0009-hora-local.md) |
 | I-12 | ¿Qué turno "abre" el laboratorio para reservar? | Solo uno **confirmado**; uno pendiente no garantiza que haya asistente | 0010 |
 | I-13 | Si Becas cambia el tope a mitad de mes, ¿cuál se usa al cerrar? | El tope vigente al cerrar (simplificación documentada; el historial de topes es una mejora) | 0007 |
+| I-14 | ¿Un turno o una reserva pueden cruzar la medianoche? | No: empiezan y terminan **el mismo día**, y las marcas de entrada y salida son del día del turno | 0008 |
+| I-15 | ¿Cómo sabe el sistema que el estudiante se presentó a su reserva? | El propio estudiante toca **"Ya llegué"** en el celular dentro de los 15 minutos (CU-16b) | 0010 |
+| I-16 | Si "no existen turnos sin asistente", ¿qué es un turno "sin asignar"? | Uno que **perdió** a su responsable por renuncia o baja: queda SIN_CUBRIR (conserva quién lo tenía, para el historial) hasta que se reasigna | 0008 |
+
+## 1.7 Glosario
+
+| Término | Significado en este documento |
+|---------|-------------------------------|
+| Turno | Un laboratorio, un día, una hora de inicio, una de fin y exactamente un asistente responsable |
+| Bloque disponible | Franja semanal que el estudiante declaró en su postulación (p. ej., martes de 13:00 a 17:00) |
+| Franja | Un intervalo concreto de fecha y horas (de una reserva o de apertura del laboratorio) |
+| Tope semanal | Máximo de horas por semana ISO que Becas le permite a un asistente |
+| Recargo | Porcentaje extra sobre la tarifa para turnos que empiezan a las 18:00 o después, o en fin de semana |
+| Cierre | Cálculo inmutable del pago de un mes; su resultado va a Planilla |
+| Constancia | Nota que deja el coordinador de soporte cuando un error de un mes cerrado se arregló fuera del sistema |

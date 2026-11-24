@@ -2,6 +2,11 @@
 
 ## 2.1 Diagrama general
 
+Mermaid no tiene un diagrama de casos de uso UML, así que se dibuja como diagrama de flujo
+con la misma notación: los actores a los lados, los casos de uso como óvalos y el
+recuadro **Sistema CompuLab** como la frontera del sistema. Las flechas punteadas son
+relaciones `«extend»` e `«include»`.
+
 ```mermaid
 flowchart LR
     CS([Coordinador de soporte])
@@ -9,47 +14,52 @@ flowchart LR
     AS([Asistente])
     ES([Estudiante])
     DIR[[Directorio institucional]]
-    BEC[[Oficina de Becas]]
+    PLA[[Planilla · archivo de Becas]]
 
-    subgraph Reclutamiento
-      CU01(CU-01 Abrir convocatoria)
-      CU02(CU-02 Postularse)
-      CU03(CU-03 Registrar entrevista)
-      CU04(CU-04 Resolver postulación)
-      CU05(CU-05 Corregir tope)
-      CU06(CU-06 Renunciar / dar de baja)
+    subgraph SIS[Sistema CompuLab]
+      subgraph Reclutamiento
+        CU01(CU-01 Abrir convocatoria)
+        CU02(CU-02 Postularse)
+        CU03(CU-03 Registrar entrevista)
+        CU04(CU-04 Resolver postulación)
+        CU05(CU-05 Corregir tope)
+        CU06(CU-06 Renunciar / dar de baja)
+      end
+      subgraph Horario
+        CU07(["★ CU-07 Asignar turno"])
+        CU08(["★ CU-08 Responder turno pendiente"])
+        CU09(CU-09 Ofrecer turno)
+        CU10(CU-10 Tomar oferta)
+        CU11(CU-11 Aprobar cambio de turno)
+        CU12(CU-12 Retirar / vencer oferta)
+        CU13(CU-13 Marcar entrada y salida)
+        CU14(CU-14 Consultar turnos sin cubrir)
+      end
+      subgraph Máquinas
+        CU15(["★ CU-15 Reservar máquina"])
+        CU16(["★ CU-16 Liberar reservas no presentadas"])
+        CU16B(["★ CU-16b Registrar llegada"])
+        CU17(CU-17 Fuera de servicio / reparada)
+        CU18(CU-18 Reporte de uso)
+      end
+      subgraph Pago
+        CU19(["★ CU-19 Cerrar el mes"])
+        CU20(CU-20 Configurar tarifas)
+        CU22(CU-22 Dejar constancia de corrección)
+      end
+      CU21(CU-21 Identificarse)
     end
-    subgraph Horario
-      CU07(["★ CU-07 Asignar turno"])
-      CU08(["★ CU-08 Responder turno pendiente"])
-      CU09(CU-09 Ofrecer turno)
-      CU10(CU-10 Tomar oferta)
-      CU11(CU-11 Aprobar cambio de turno)
-      CU12(CU-12 Retirar / vencer oferta)
-      CU13(CU-13 Marcar entrada y salida)
-      CU14(CU-14 Consultar turnos sin cubrir)
-    end
-    subgraph Máquinas
-      CU15(["★ CU-15 Reservar máquina"])
-      CU16(["★ CU-16 Liberar reservas no presentadas"])
-      CU17(CU-17 Fuera de servicio / reparada)
-      CU18(CU-18 Reporte de uso)
-    end
-    subgraph Pago
-      CU19(["★ CU-19 Cerrar el mes"])
-      CU20(CU-20 Configurar tarifas)
-    end
-    CU21(CU-21 Identificarse)
 
-    CS --- CU01 & CU03 & CU04 & CU05 & CU06 & CU19 & CU20 & CU18
+    CS --- CU01 & CU03 & CU04 & CU05 & CU06 & CU19 & CU20 & CU18 & CU22
     CS --- CU07
     CL --- CU07 & CU11 & CU14
     AS --- CU02 & CU08 & CU09 & CU10 & CU12 & CU13 & CU17 & CU06
-    ES --- CU02 & CU15
-    CU16 -.->|extiende| CU15
-    CU08 -.->|extiende| CU07
-    CU11 -.->|incluye reglas de| CU07
-    CU19 --- BEC
+    ES --- CU02 & CU15 & CU16B
+    CU16 -.->|«extend»| CU15
+    CU16B -.->|«extend»| CU15
+    CU08 -.->|«extend»| CU07
+    CU11 -.->|«include» reglas de traslape y tope| CU07
+    CU19 --- PLA
     CU21 --- DIR
 ```
 
@@ -66,20 +76,26 @@ flowchart LR
 | CU-05 | Corregir tope semanal | Coord. soporte | Breve |
 | CU-06 | Renunciar / dar de baja | Asistente / Coord. soporte | Breve |
 | **CU-07** | **Asignar turno** | Coord. laboratorio | **Completo + contrato CO-01** |
-| **CU-08** | **Responder turno pendiente** | Asistente | Completo (extensión 9a de CU-07) |
+| **CU-08** | **Responder turno pendiente** | Asistente | Extensiones 9a1 a 9a6 de CU-07 + contrato CO-04 |
 | CU-09 | Ofrecer turno | Asistente | Breve |
 | CU-10 | Tomar oferta | Asistente | Breve |
-| CU-11 | Aprobar o rechazar cambio de turno | Coord. laboratorio | Casual |
+| CU-11 | Aprobar o rechazar cambio de turno | Coord. laboratorio | Breve |
 | CU-12 | Retirar oferta / vencimiento | Asistente / sistema | Breve |
-| CU-13 | Marcar entrada y salida | Asistente | Casual |
+| CU-13 | Marcar entrada y salida | Asistente | Breve |
 | CU-14 | Consultar turnos sin asignar y no cubiertos | Coord. laboratorio | Breve |
 | **CU-15** | **Reservar máquina** | Estudiante | **Completo + contrato CO-02** |
-| **CU-16** | **Liberar reservas no presentadas** | Sistema (reloj) | Completo (extensión 11a de CU-15) |
-| CU-17 | Marcar máquina fuera de servicio / reparada | Asistente | Casual |
+| **CU-16** | **Liberar reservas no presentadas** | Sistema (reloj) | Casual (extensión 11a de CU-15) + contrato CO-05 |
+| **CU-16b** | **Registrar llegada a la reserva** | Estudiante | Casual + contrato CO-06 |
+| CU-17 | Marcar máquina fuera de servicio / reparada | Asistente de turno | Breve |
 | CU-18 | Reporte de uso de máquinas | Coord. soporte | Breve |
 | **CU-19** | **Cerrar el mes** | Coord. soporte | **Completo + contrato CO-03** |
 | CU-20 | Configurar tarifas y recargo | Coord. soporte | Breve |
 | CU-21 | Identificarse | Todos | Breve |
+| CU-22 | Dejar constancia de una corrección externa | Coord. soporte | Breve |
+
+En el núcleo ejecutable hay **seis** operaciones de sistema: las tres que pide el
+enunciado (CO-01 a CO-03, con su caso de uso completo) y tres que las completan
+(CO-04 a CO-06). Todas tienen sus pruebas (sección 11.2).
 
 ---
 
@@ -125,6 +141,9 @@ flowchart LR
   - **9a5.** El asistente quiere aceptar, pero mientras el turno estaba pendiente renunció o lo dieron de baja: `E-ASISTENTE-INACTIVO`. El turno sigue pendiente.
   - **9a6.** El asistente quiere aceptar un turno que ya empezó: `E-EN-EL-PASADO`. El turno sigue pendiente.
 
+  Al aceptar no se vuelven a revisar el traslape ni el tope: mientras estuvo pendiente,
+  el turno ya ocupaba el tiempo del asistente y contaba para su tope.
+
 En todas las extensiones que rechazan la operación, **no se guarda nada**.
 
 **Requisitos especiales:** responder en menos de 1 segundo (AC-01). Si dos coordinadores asignan a la vez, gana uno y el otro recibe `E-TRASLAPE` o `E-TOPE-SEMANAL` (AC-05).
@@ -139,6 +158,13 @@ En todas las extensiones que rechazan la operación, **no se guarda nada**.
   - **PC3.** Si el bloque estaba en la disponibilidad declarada, `t.estado = CONFIRMADO`.
   - **PC4.** Si no lo estaba, `t.estado = PENDIENTE_ACEPTACION` y se envió un aviso al asistente.
   - **PC5.** `t` quedó registrado de forma persistente (se confirmó la transacción) y cuenta para el traslape y el tope de las asignaciones siguientes.
+
+### Contrato CO-04 · `responderTurno(solicitante, turno, acepta)` (CU-08)
+
+- **Precondiciones:** el solicitante existe en el directorio; `turno.estado = PENDIENTE_ACEPTACION`; si acepta, el asistente sigue activo y el turno no ha empezado.
+- **Poscondiciones:**
+  - **PC1.** Si acepta, `turno.estado = CONFIRMADO`.
+  - **PC2.** Si rechaza, `turno.estado = RECHAZADO`, el turno deja de contar para el traslape y el tope, y se envió un aviso a quien lo asignó (`asignado_por`).
 
 ---
 
@@ -187,21 +213,43 @@ En todas las extensiones que rechazan la operación, **no se guarda nada**.
   - **PC1.** Se creó una instancia `r` de `Reserva`.
   - **PC2.** `r` quedó asociada al estudiante y a la máquina, con el inicio y el fin indicados.
   - **PC3.** `r.estado = ACTIVA`.
-  - **PC4.** `r.limiteDeLlegada = inicio + 15 minutos`.
+  - **PC4.** `r.limite_de_llegada = inicio + 15 minutos`.
   - **PC5.** `r` quedó registrada de forma persistente: la máquina queda ocupada en esa franja y sus horas cuentan para el límite semanal del estudiante.
 
 ### CU-16 Liberar reservas no presentadas ★
 
 Lo dispara el reloj, con una tarea periódica cada minuto. Para cada reserva ACTIVA cuyo límite de llegada ya pasó, el sistema la marca como LIBERADA y la máquina vuelve a estar disponible. La operación es idempotente: correrla dos veces no cambia el resultado.
 
+### Contrato CO-05 · `liberarReservasNoPresentadas(ahora)` (CU-16)
+
+- **Precondiciones:** ninguna (lo invoca el sistema).
+- **Poscondiciones:**
+  - **PC1.** Toda reserva con `estado = ACTIVA` y `limite_de_llegada <= ahora` pasó a `LIBERADA`, y su máquina deja de estar ocupada en esa franja.
+  - **PC2.** Las reservas EN_USO, CANCELADAS o con el plazo sin vencer no cambiaron.
+
+### CU-16b Registrar llegada a la reserva ★
+
+El estudiante llega al laboratorio y, en "Mis reservas", toca **"Ya llegué"**. El sistema verifica que la reserva es suya y que está entre el inicio y los 15 minutos siguientes, y la pasa a EN_USO: la máquina queda a su nombre hasta el final de la reserva y CU-16 ya no la libera.
+
+- **a.** La reserva no existe: `E-NO-ENCONTRADO`.
+- **b.** La reserva es de otro estudiante: `E-NO-AUTORIZADO`.
+- **c.** Todavía no empieza, ya pasaron los 15 minutos o ya no está ACTIVA: `E-TRANSICION-INVALIDA`.
+
+### Contrato CO-06 · `registrarLlegada(estudiante, reserva)` (CU-16b)
+
+- **Precondiciones:** el estudiante existe en el directorio; `reserva.estudiante_id = estudiante`; `reserva.estado = ACTIVA`; `inicio <= ahora < limite_de_llegada`.
+- **Poscondiciones:**
+  - **PC1.** `reserva.estado = EN_USO`.
+  - **PC2.** La reserva quedó registrada de forma persistente y CU-16 ya no la libera.
+
 ---
 
 ## 2.5 CU-19 Cerrar el mes ★
 
-- **Actor principal:** coordinador de soporte. En producción también lo dispararía una tarea programada el día 1.
+- **Actor principal:** coordinador de soporte. En el prototipo lo solicita a mano; en producción lo dispararía una tarea programada el día 1 a las 00:05 (el caso de uso es el mismo).
 - **Interesados:**
   - **Los asistentes:** quieren cobrar lo que trabajaron.
-  - **Becas:** quiere un archivo correcto que no tenga que rechazar.
+  - **Becas y Planilla:** Planilla recibe el resultado y lo paga; quieren un archivo correcto, en el formato que acepta Becas, que no haya que rechazar.
   - **La Coordinación:** necesita saber de las horas trabajadas y no pagadas.
 - **Precondiciones:** el coordinador se identificó.
 - **Garantía de éxito:** el mes queda cerrado de forma **inmutable**, con una liquidación por asistente y el archivo para Becas generado.
@@ -218,7 +266,10 @@ Lo dispara el reloj, con una tarea periódica cada minuto. Para cada reserva ACT
    - calcula el monto con el tarifario vigente en la fecha de cada asistencia.
 6. El sistema registra el cierre.
 7. El sistema genera el archivo para Becas.
-8. El sistema muestra el resumen y permite descargar el archivo.
+8. El sistema muestra el resumen y permite descargar el archivo, que se le entrega a Planilla.
+
+Si después se descubre un error en un mes cerrado, **no se corrige aquí**: se arregla
+fuera del sistema y se deja constancia con CU-22.
 
 **Extensiones**
 
@@ -235,12 +286,12 @@ Lo dispara el reloj, con una tarea periódica cada minuto. Para cada reserva ACT
 - **Referencias:** CU-19, RF-23 a RF-25.
 - **Precondiciones:** el solicitante existe en el directorio institucional.
 - **Poscondiciones:**
-  - **PC1.** Se creó una instancia `c` de `CierreMensual` para (anio, mes), con `c.cerradoEn = ahora`.
+  - **PC1.** Se creó una instancia `c` de `CierreMensual` para el año y el mes indicados, con `c.cerrado_en = ahora`.
   - **PC2.** Se creó una `LiquidacionAsistente` asociada a `c` por cada asistente con asistencias en el mes, y solo por esos.
   - **PC3.** Las horas pagadas se clasificaron:
     - **con recargo**, las de turnos cuyo inicio *programado* es a las 18:00 o después, o en sábado o domingo. El recargo se aplica una sola vez;
     - **base**, el resto.
-  - **PC4.** Las horas por encima del tope semanal (semana ISO, incluidos los días del mes anterior) quedaron como `horasNoPagadas` y no suman al monto. Son las últimas en orden cronológico.
+  - **PC4.** Las horas por encima del tope semanal (semana ISO, incluidos los días del mes anterior) quedaron como `minutos_no_pagados` (se guardan en minutos y se muestran en horas) y no suman al monto. Son las últimas en orden cronológico.
   - **PC5.** `monto = horasBase × tarifa(categoría) + horasConRecargo × tarifa × (1 + recargo/100)`, con el tarifario vigente en la fecha de cada asistencia, redondeado a céntimos.
   - **PC6.** `c` quedó registrado y el mes quedó cerrado: otra solicitud para el mismo mes se rechaza.
   - **PC7.** Se generó el archivo para Becas con una fila por liquidación.
@@ -253,15 +304,16 @@ Lo dispara el reloj, con una tarea periódica cada minuto. Para cada reserva ACT
 - **CU-02 Postularse.** Un estudiante elige los bloques semanales en que podría trabajar (que serán su `Disponibilidad`) y los laboratorios que le sirven. Un rechazado puede volver a postularse el semestre siguiente sin restricción.
 - **CU-03 Registrar entrevista.** El coordinador cita a los postulantes que le interesan. De cada entrevista queda quién la hizo, cuándo y con qué resultado.
 - **CU-04 Resolver postulación.** Si la admite, crea un `Asistente` ACTIVO con su categoría (A o B), el tope semanal que fijó Becas y la disponibilidad de la postulación. Si no, la marca como rechazada.
-- **CU-05 Corregir tope.** `Asistente.corregir_tope()`. Solo afecta las asignaciones futuras.
-- **CU-06 Renunciar / dar de baja.** El asistente pasa a RENUNCIO o DADO_DE_BAJA. Sus turnos futuros quedan **sin asignar** y el sistema avisa a los coordinadores de esos laboratorios para que los reasignen. A partir de ahí no se le pueden asignar turnos (regla ya implementada en CU-07, extensión 6c).
+- **CU-05 Corregir tope.** Cuando Becas cambia el tope, el coordinador de soporte lo registra con `Asistente.corregir_tope()`. Desde ese momento las asignaciones nuevas usan el tope nuevo; las ya hechas no se revisan otra vez. Al cerrar el mes se usa el tope vigente en el cierre (interpretación I-13).
+- **CU-06 Renunciar / dar de baja.** El asistente pasa a RENUNCIO o DADO_DE_BAJA. Sus turnos futuros pasan a **SIN_CUBRIR** (conservan quién los tenía, para el historial, pero ya no abren el laboratorio; I-16). El sistema avisa a los coordinadores de esos laboratorios para que los reasignen a tiempo, y cancela las reservas de esas franjas avisando a cada estudiante (RF-20). A partir de ahí no se le pueden asignar turnos (regla ya implementada en CU-07, extensión 6c).
 - **CU-09 Ofrecer turno.** El asistente publica una `OfertaDeTurno` sobre un turno suyo, visible para los asistentes del mismo laboratorio.
 - **CU-10 Tomar oferta.** El primer asistente que la toma queda como candidato. La oferta pasa a TOMADA y espera la aprobación.
 - **CU-11 Aprobar o rechazar cambio.** El coordinador de laboratorio aprueba o rechaza sin dar razón. Al aprobar, el sistema **reutiliza** la `PoliticaDeAsignacion` con las reglas `SinTraslapes` y `DentroDelTopeSemanal` para el candidato. Si alguna falla, no se puede aprobar, aunque los dos asistentes estén de acuerdo.
 - **CU-12 Retirar o vencer oferta.** Quien ofreció la puede retirar mientras nadie la haya tomado. Una tarea periódica vence las ofertas no tomadas 24 h antes del turno, y el turno vuelve a quien lo ofreció.
-- **CU-13 Marcar entrada y salida.** Desde el celular, en una pantalla de un solo botón grande, se crea una `Asistencia` con la hora real. Si un turno termina sin entrada, una tarea lo marca como NO_CUBIERTO, avisa al coordinador y cancela las reservas de esa franja, avisando a los estudiantes.
-- **CU-14 Consultar turnos sin cubrir.** Por semana, el coordinador ve los turnos sin asignar (por renuncias o bajas) y los no cubiertos.
-- **CU-17 Fuera de servicio / reparada.** `Maquina.marcar_fuera_de_servicio()`. Las reservas futuras de esa máquina se cancelan y se avisa a cada estudiante. `marcar_reparada()` la devuelve al servicio.
+- **CU-13 Marcar entrada y salida.** Desde el celular, en una pantalla de un solo botón grande, se crea una `Asistencia` con la hora real. Si un turno termina sin entrada, una tarea lo marca como NO_CUBIERTO y avisa al coordinador del laboratorio (esa es la hora en que el laboratorio estuvo cerrado). Si a los 15 minutos del inicio nadie marcó entrada, el turno "se cayó": se cancelan las reservas de esa franja y se avisa a cada estudiante (RF-20).
+- **CU-14 Consultar turnos sin cubrir.** Por semana, el coordinador ve los turnos **sin asignar** (SIN_CUBRIR, porque su asistente renunció o fue dado de baja; I-16) y los **no cubiertos** (NO_CUBIERTO, porque terminaron sin marca de entrada). El de laboratorio ve solo el suyo; el de soporte, todos.
+- **CU-17 Fuera de servicio / reparada.** El **asistente de turno** (el que tiene el turno en curso en ese laboratorio) llama a `Maquina.marcar_fuera_de_servicio()`. Las reservas futuras de esa máquina se cancelan y se avisa a cada estudiante. `marcar_reparada()` la devuelve al servicio; lo puede registrar el asistente de turno o el coordinador (de laboratorio o de soporte).
 - **CU-18 Reporte de uso.** Por laboratorio y semana: cuántas máquinas estuvieron fuera de servicio y las horas reservadas y usadas de las demás.
 - **CU-20 Configurar tarifas.** El coordinador registra un `Tarifario` nuevo con su fecha de vigencia, sin programar. El sistema impide vigencias traslapadas.
 - **CU-21 Identificarse.** El directorio institucional autentica a la persona y devuelve su rol. En el prototipo se simula con un selector (ADR-0011).
+- **CU-22 Dejar constancia de corrección.** Si un mes cerrado tenía un error, se arregla fuera del sistema. El coordinador de soporte registra una `ConstanciaDeCorreccion` asociada al cierre (qué pasó, qué se hizo fuera y quién lo registró). El cierre **no cambia**; la constancia queda al lado.

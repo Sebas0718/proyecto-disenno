@@ -12,18 +12,19 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 | RF-07 Asignar turno | CU-07 · CO-01 PC1, PC2, PC5 | `AsignarTurno.ejecutar`, `PoliticaDeAsignacion.asignar`, `Turno` | `A/test_asignar_turno.py::test_pc1_*`, `test_pc2_*`, `test_pc5_*`; `I/test_postgres.py::test_caso_de_uso_asignar_turno_de_punta_a_punta` |
 | RF-08 Sin traslapes | CU-07 ext. 7a | `SinTraslapes`, `IntervaloTiempo.se_traslapa_con`, restricción `turno_sin_traslape_del_asistente` | `test_ext_7a_*` (3); `D/test_comun.py::test_traslape`; `I/…::test_restriccion_de_traslape_aunque_se_salte_el_dominio` |
 | RF-09 Tope semanal | CU-07 ext. 8a | `DentroDelTopeSemanal`, `Asistente.tope_minutos_semanales`, bloqueo `FOR UPDATE` | `test_ext_8a_*` (3); `D/test_horario.py::test_los_pendientes_tambien_cuentan_para_el_tope` |
-| RF-10 Disponibilidad o aceptación | CU-07 PC3, PC4, ext. 9a; CU-08 | `Disponibilidad.incluye`, `Turno.aceptar/rechazar`, `ResponderTurnoPendiente` | `test_pc3_*`, `test_pc4_*`, `test_ext_9a_*`, `test_ext_9a1_*` a `test_ext_9a4_*` |
+| RF-10 Disponibilidad o aceptación | CU-07 PC3, PC4, ext. 9a; CU-08 | `Disponibilidad.incluye`, `Turno.aceptar/rechazar`, `ResponderTurnoPendiente` | `test_pc3_*`, `test_pc4_*`, `test_ext_9a_*`, `test_ext_9a1_*` a `test_ext_9a6_*` |
 | RF-11 Asistente inactivo | CU-07 ext. 6c | `AsistenteDebeEstarActivo`, `Asistente.renunciar/dar_de_baja` | `test_ext_6c_*` (2 casos); `D/…::test_renunciar_y_dar_de_baja` |
 | RF-12 Permisos de horario | CU-07 ext. 4b | `Usuario.puede_administrar_horario`, `Consultas.horario` | `test_ext_4b_*` (3); `tests/api/test_api.py::test_un_coordinador_de_laboratorio_no_ve_el_horario_de_otro` |
 | "Exactamente una persona responsable" | CU-07 ext. 7b | `UnResponsablePorLaboratorio`, restricción `turno_un_responsable_por_laboratorio` | `test_ext_7b_*`; `I/…::test_restriccion_de_un_responsable_por_laboratorio` |
 | RF-18 Reservar | CU-15 · CO-02 PC1 a PC5, ext. 4a a 10a | `ReservarMaquina`, `Reserva`, `PoliticaDeReserva` (6 reglas), `cubren` | `A/test_reservar_maquina.py::test_pc1_*` a `test_pc5_*`, `test_ext_4a_*` a `test_ext_10a_*`; `I/…::test_reservar_y_restriccion_de_maquina_ocupada` |
-| RF-19 Liberar a los 15 min | CU-16 · CU-15 ext. 11a | `Reserva.liberar_por_ausencia`, `LiberarReservasNoPresentadas` | `test_ext_11a_*`; `D/test_reservas.py::test_liberar_por_ausencia_es_idempotente` |
+| RF-19 Liberar a los 15 min | CU-16 · CO-05 · CU-15 ext. 11a | `Reserva.liberar_por_ausencia`, `LiberarReservasNoPresentadas` | `test_ext_11a_*`; `D/test_reservas.py::test_liberar_por_ausencia_es_idempotente` |
+| RF-19 Registrar llegada | CU-16b · CO-06 | `Reserva.registrar_llegada`, `RegistrarLlegada` | `test_cu16b_*` (5 casos); `tests/api/test_api.py::test_registrar_llegada_deja_la_reserva_en_uso` |
 | RF-23 Cerrar el mes | CU-19 · CO-03 PC1 a PC5 | `CerrarMes`, `LiquidadorMensual`, `RecargoNocturnoOFinDeSemana`, `CatalogoDeTarifas` | `A/test_cerrar_mes.py::test_pc1_*` a `test_pc5_*` (9 pruebas) |
 | RF-24 Archivo Becas | CU-19 PC7 | `ExportadorPlanilla`, `ExportadorCsvBecas`, `contenido_csv` | `test_pc7_*`; `tests/api/test_api.py::test_cerrar_mes_y_descargar_el_csv` |
-| RF-25 Mes inmutable | CU-19 PC6, ext. 3b | `CierreMensual` (sin métodos que lo modifiquen), PK `(anio, mes)`, trigger | `test_pc6_*`, `test_ext_3b_*`; `I/…::test_cerrar_mes_y_el_cierre_es_inmutable_en_la_base` |
+| RF-25 Mes inmutable | CU-19 PC6, ext. 3b; constancia en CU-22 (diseño) | `CierreMensual` (sin métodos que lo modifiquen), PK `(anio, mes)`, triggers de UPDATE, DELETE, TRUNCATE e INSERT tardío | `test_pc6_*`, `test_ext_3b_*`; `I/…::test_cerrar_mes_y_el_cierre_es_inmutable_en_la_base` |
 | RF-26 Tarifas cambiantes | CU-20 (diseño), usado en CU-19 | `Tarifario`, `CatalogoDeTarifas.vigente_en` | `test_pc5_si_el_tarifario_cambia_a_mitad_de_mes_*`, `test_ext_5b_*`; `D/test_pagos.py::TestTarifario` |
 | RF-27 Identificarse | CU-21 | `DirectorioInstitucional`, `identificar()` | `test_precondicion_solicitante_desconocido_en_el_directorio`; `test_sin_identificarse_responde_401` |
-| RF-01 a RF-06, RF-13 a RF-17, RF-20 a RF-22 | CU-01 a CU-06, CU-09 a CU-14, CU-17, CU-18 | Diseñados (sección 2.6, diagramas de estado 9.5 a 9.7) | No implementados (fuera del mínimo exigido) |
+| RF-01 a RF-06, RF-13 a RF-17, RF-20 a RF-22 | CU-01 a CU-06, CU-09 a CU-14, CU-17, CU-18, CU-22 | Diseñados (sección 2.6, diagramas de estado 9.5 a 9.8; clases en 8.7) | No implementados (fuera del mínimo exigido) |
 
 ## 11.2 Contratos → pruebas (verificación del requisito "una por poscondición y por extensión")
 
@@ -125,3 +126,6 @@ menos una prueba de la tabla.
 | I-8 Reserva activa | 0010 | `test_ext_9a_ya_tiene_una_reserva_activa` |
 | I-9 Canceladas no cuentan, liberadas sí | 0010 | `test_ext_10a_*` (2) |
 | I-12 Solo un turno confirmado abre el laboratorio | 0010 | `test_ext_7a_un_turno_pendiente_no_abre_el_laboratorio` |
+| I-14 Mismo día | 0008 | `D/test_horario.py::test_empieza_y_termina_el_mismo_dia`, `D/test_reservas.py::test_no_cruza_la_medianoche`, `D/test_pagos.py::test_las_marcas_son_del_dia_del_turno` |
+| I-15 El estudiante registra su llegada | 0010 | `test_cu16b_si_llega_a_tiempo_la_reserva_queda_en_uso_y_no_se_libera` |
+| I-16 Turno sin cubrir | 0008 | Diseño (CU-06, CU-14); sin código todavía |

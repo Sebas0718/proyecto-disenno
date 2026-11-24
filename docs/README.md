@@ -11,7 +11,7 @@ Este documento es el **entregable A**. El **entregable B** (núcleo ejecutable) 
 | # | Sección | Archivo |
 |---|---------|---------|
 | 1 | Requerimientos, contexto y alcance | [01-requerimientos.md](01-requerimientos.md) |
-| 2 | Casos de uso (y contratos de operación) | [02-casos-de-uso.md](02-casos-de-uso.md) |
+| 2 | Casos de uso (y contratos de operación CO-01 a CO-06) | [02-casos-de-uso.md](02-casos-de-uso.md) |
 | 3 | Atributos de calidad | [03-atributos-de-calidad.md](03-atributos-de-calidad.md) |
 | 4 | Restricciones tecnológicas | [04-restricciones.md](04-restricciones.md) |
 | 5 | Arquitectura | [05-arquitectura.md](05-arquitectura.md) |
@@ -22,15 +22,15 @@ Este documento es el **entregable A**. El **entregable B** (núcleo ejecutable) 
 | 10 | Patrones | [10-patrones.md](10-patrones.md) |
 | 11 | Trazabilidad | [11-trazabilidad.md](11-trazabilidad.md) |
 | 12 | Evaluación grupal | [12-evaluacion-grupal.md](12-evaluacion-grupal.md) (plantilla) |
-| 13 | Bitácora individual | [13-bitacora-individual.md](13-bitacora-individual.md) (plantilla) |
-| 14 | Descripción y justificación del diseño UX/UI | [14-ux-ui.md](14-ux-ui.md) |
+| 13 | Bitácora individual | [Plantilla](13-bitacora-individual.md) · bitácoras: *(agregar aquí los tres enlaces `13-bitacora-<nombre>.md`)* |
+| 14 | Descripción y justificación del diseño UX/UI (con capturas) | [14-ux-ui.md](14-ux-ui.md) |
 | 15 | Diseño de la base de datos | [15-diseno-bd.md](15-diseno-bd.md) |
 
 ## Cómo leerlo
 
 - Los diagramas están escritos en **Mermaid** (texto). GitHub, GitLab y VS Code
   los dibujan solos. Para entregar en PDF:
-  `pandoc docs/*.md -o diseno.pdf` (con el filtro `mermaid-filter`), o bien
+  `pandoc docs/*.md --resource-path=docs -o diseno.pdf` (con el filtro `mermaid-filter`; `--resource-path` es para que encuentre las capturas de `img/`), o bien
   exportar desde VS Code con la extensión *Markdown PDF*.
 - Los identificadores se repiten en todo el documento y en el código, para
   que la trazabilidad sea directa:
@@ -46,6 +46,6 @@ Este documento es el **entregable A**. El **entregable B** (núcleo ejecutable) 
 
 1. **Arquitectura.** Es un monolito modular con arquitectura hexagonal: el dominio en el centro y los adaptadores (PostgreSQL, HTTP, CSV, reloj) alrededor, inyectados por interfaces.
 2. **Reglas.** Las reglas del negocio viven en clases del dominio con invariantes en el constructor y atributos privados. Las más críticas se repiten como restricciones de PostgreSQL.
-3. **Casos de uso implementados.** Son tres de punta a punta, desde la pantalla hasta la base de datos: *asignar turno*, *reservar máquina* y *cerrar el mes* (con el CSV para Becas).
+3. **Casos de uso implementados.** Son tres de punta a punta, desde la pantalla hasta la base de datos: *asignar turno*, *reservar máquina* y *cerrar el mes* (con el CSV para Becas). Los completan responder un turno pendiente, registrar la llegada y liberar las reservas no presentadas.
 4. **Pruebas.** Hay una prueba por cada poscondición y por cada extensión, con dobles de prueba. Dos funciones de aptitud hacen fallar el build si se rompe la arquitectura.
 5. **Despliegue.** Se despliega en contenedores Linux con PostgreSQL 14 y solo software libre. El diseño de producción tiene réplicas sin estado para alta disponibilidad.

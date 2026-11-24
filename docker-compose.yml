@@ -24,6 +24,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+    # Recursos propios reservados: la carga de otros sistemas del TEC (matrícula,
+    # finales) no le quita memoria a CompuLab (AC-03). Es una reserva, no un límite.
+    deploy:
+      resources:
+        reservations:
+          memory: 256M
 
   api:
     build: .
@@ -40,6 +47,10 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          memory: 128M
 
   # Lo mismo que el CI, sin instalar uv:  docker compose run --rm pruebas
   # Las pruebas de integración usan un esquema temporal: no tocan los datos de la demo.

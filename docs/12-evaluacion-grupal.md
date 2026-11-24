@@ -22,15 +22,45 @@
 
 ## 12.3 Coevaluación
 
-Escala del 1 (deficiente) al 5 (excelente). Cada integrante evalúa a los demás.
+Escala del 1 (deficiente) al 5 (excelente). Cada integrante evalúa a **los otros dos**,
+así que hay una tabla por evaluador (seis evaluaciones en total). Al final se promedia
+lo que recibió cada uno.
 
-| Criterio | Integrante 1 | Integrante 2 | Integrante 3 |
-|----------|:---:|:---:|:---:|
-| Cumplimiento de compromisos y plazos |  |  |  |
-| Calidad técnica del aporte |  |  |  |
-| Comunicación y disponibilidad |  |  |  |
-| Capacidad de explicar y defender las decisiones de diseño |  |  |  |
-| Colaboración (ayuda a otros, revisa el trabajo ajeno) |  |  |  |
+Criterios:
+- **C1.** Cumplimiento de compromisos y plazos.
+- **C2.** Calidad técnica del aporte.
+- **C3.** Comunicación y disponibilidad.
+- **C4.** Capacidad de explicar y defender las decisiones de diseño.
+- **C5.** Colaboración (ayuda a otros, revisa el trabajo ajeno).
+
+**Evalúa: Integrante 1** ______________________
+
+| Evaluado | C1 | C2 | C3 | C4 | C5 | Comentario |
+|----------|:--:|:--:|:--:|:--:|:--:|------------|
+| Integrante 2 |  |  |  |  |  |  |
+| Integrante 3 |  |  |  |  |  |  |
+
+**Evalúa: Integrante 2** ______________________
+
+| Evaluado | C1 | C2 | C3 | C4 | C5 | Comentario |
+|----------|:--:|:--:|:--:|:--:|:--:|------------|
+| Integrante 1 |  |  |  |  |  |  |
+| Integrante 3 |  |  |  |  |  |  |
+
+**Evalúa: Integrante 3** ______________________
+
+| Evaluado | C1 | C2 | C3 | C4 | C5 | Comentario |
+|----------|:--:|:--:|:--:|:--:|:--:|------------|
+| Integrante 1 |  |  |  |  |  |  |
+| Integrante 2 |  |  |  |  |  |  |
+
+**Promedio recibido**
+
+| Integrante | Promedio (1 a 5) |
+|------------|:----------------:|
+| Integrante 1 |  |
+| Integrante 2 |  |
+| Integrante 3 |  |
 
 ## 12.4 Reflexión del equipo
 

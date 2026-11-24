@@ -4,12 +4,14 @@
 
 - **Entidades.** Tienen identidad propia (`id`) y estado que cambia: `Asistente`, `Turno`, `Reserva`, `Maquina`, `Tarifario`, `Asistencia`, `CierreMensual` y `Usuario`.
   - Sus **atributos son privados** (`self._estado`) y se leen con propiedades de solo lectura.
-  - El estado **solo cambia con métodos que verifican la regla**: `turno.aceptar()`, `reserva.liberar_por_ausencia(ahora)`.
+  - El estado **solo cambia con métodos que verifican la regla**: `turno.aceptar(ahora)`, `reserva.registrar_llegada(ahora)`, `reserva.liberar_por_ausencia(ahora)`.
   - Dos entidades son iguales si tienen el mismo `id`.
 - **Objetos de valor.** No tienen identidad y son inmutables: `IntervaloTiempo`, `SemanaISO`, `Mes`, `Dinero`, `BloqueDisponible`, `LiquidacionAsistente`.
   - Son `@dataclass(frozen=True)`: cualquier intento de asignar un atributo lanza `FrozenInstanceError`.
-- **Invariantes en el constructor.** Ningún objeto inválido llega a existir. Si los datos rompen una regla, el constructor lanza un `ErrorDeDominio`.
-- **Sin modelo anémico.** Las clases con reglas tienen comportamiento, no solo datos. Un modelo anémico son clases con getters y setters y la lógica en "servicios". Solo `Laboratorio` es un contenedor de datos simple, porque no tiene reglas.
+  - Sus campos se pueden **leer** (`intervalo.inicio`), pero no **cambiar**. El objetivo de los atributos privados es que nadie altere el estado saltándose una regla; en un objeto inmutable eso ya es imposible, y su validación corre en `__post_init__` (el constructor de una dataclass).
+- **Invariantes en el constructor.** Ningún objeto inválido llega a existir. Si los datos rompen una regla o no son del tipo esperado, el constructor lanza un `ErrorDeDominio`.
+- **Sin modelo anémico.** En un modelo anémico, las clases son solo datos con *getters* y *setters*, y toda la lógica vive en "servicios". Aquí, las clases con reglas tienen el comportamiento que las protege (`Turno.aceptar`, `Reserva.registrar_llegada`, `Maquina.marcar_fuera_de_servicio`, `Asistente.corregir_tope`) y **no hay setters**. Solo `Laboratorio` es un contenedor de datos simple, y es a propósito: el enunciado no le da ninguna regla propia (sus máquinas son entidades aparte).
+- **El rol "asistente" no está en `Rol`.** El directorio institucional solo sabe que alguien es estudiante o coordinador. Ser asistente es un dato **de CompuLab** (existe un `Asistente` activo con ese id), y por eso un asistente entra con el rol ESTUDIANTE y también puede reservar.
 
 ## 8.2 Dominio: común
 
@@ -140,10 +142,10 @@ classDiagram
       -_asignado_por
       +vigente: bool
       +confirmado: bool
-      +aceptar()
+      +aceptar(ahora)
       +rechazar()
     }
-    note for Turno "inv: exactamente 1 asistente; empieza y termina el mismo día"
+    note for Turno "inv: exactamente 1 asistente; empieza y termina el mismo día; se acepta solo antes de empezar"
     class SolicitudDeAsignacion {
       <<value object>>
       +asistente: Asistente
@@ -330,6 +332,9 @@ classDiagram
     class ReservarMaquina {
       +ejecutar(ReservarMaquinaComando) ReservaRegistrada
     }
+    class RegistrarLlegada {
+      +ejecutar(RegistrarLlegadaComando) EstadoReserva
+    }
     class LiberarReservasNoPresentadas {
       +ejecutar() int
     }
@@ -366,6 +371,8 @@ classDiagram
     AsignarTurno --> DirectorioInstitucional
     AsignarTurno --> PoliticaDeAsignacion
     ReservarMaquina --> PoliticaDeReserva
+    RegistrarLlegada --> UnidadDeTrabajo
+    RegistrarLlegada --> Reloj
     CerrarMes --> ExportadorPlanilla
     CerrarMes --> LiquidadorMensual
     UnidadDeTrabajo <|.. UnidadDeTrabajoPostgres
@@ -377,7 +384,97 @@ classDiagram
 Los **comandos** (`AsignarTurnoComando`…) y los **resultados** (`TurnoAsignado`…) son
 dataclasses inmutables: son los datos que cruzan la frontera del caso de uso.
 
-## 8.7 Tabla de invariantes
+## 8.7 Dominio diseñado y no implementado: reclutamiento, ofertas y constancias
+
+El enunciado pide **diseñar** todo el sistema aunque solo se programen tres casos de uso.
+Estas clases siguen las mismas convenciones (atributos privados, invariantes en el
+constructor, cambios de estado solo por métodos con reglas) y se conectan con las
+implementadas: una postulación admitida **crea** el `Asistente`, y una oferta aprobada
+**reutiliza** la `PoliticaDeAsignacion`.
+
+```mermaid
+classDiagram
+    class Convocatoria {
+      -_id
+      -_semestre: str
+      -_abre: date
+      -_cierra: date
+      -_estado: EstadoConvocatoria
+      +recibir(postulacion)
+      +cerrar()
+    }
+    note for Convocatoria "inv: una sola ABIERTA por semestre; cierra >= abre"
+    class Postulacion {
+      -_id
+      -_estudiante_id
+      -_disponibilidad: Disponibilidad
+      -_laboratorios: set
+      -_estado: EstadoPostulacion
+      +citar_a_entrevista(entrevista)
+      +admitir(categoria, tope) Asistente
+      +rechazar()
+    }
+    note for Postulacion "inv: al menos un bloque y un laboratorio; se admite o rechaza una sola vez"
+    class Entrevista {
+      <<value object>>
+      +entrevistador_id
+      +fecha: datetime
+      +resultado: str
+    }
+    class EstadoPostulacion {
+      <<enumeration>>
+      RECIBIDA
+      EN_ENTREVISTA
+      ADMITIDA
+      RECHAZADA
+    }
+    class OfertaDeTurno {
+      -_id
+      -_turno_id
+      -_ofrecida_por
+      -_tomada_por: str?
+      -_estado: EstadoOferta
+      +vence_en: datetime
+      +tomar(asistente, ahora)
+      +retirar(ahora)
+      +aprobar(politica, solicitud)
+      +rechazar()
+      +vencer(ahora) bool
+    }
+    note for OfertaDeTurno "inv: vence 24 h antes del turno; solo la toma un asistente del mismo laboratorio"
+    class EstadoOferta {
+      <<enumeration>>
+      PUBLICADA
+      TOMADA
+      APROBADA
+      RECHAZADA
+      RETIRADA
+      VENCIDA
+    }
+    class ConstanciaDeCorreccion {
+      -_id
+      -_mes: Mes
+      -_registrada_por
+      -_registrada_en: datetime
+      -_descripcion: str
+    }
+    note for ConstanciaDeCorreccion "inv: el mes ya está cerrado; descripción no vacía; no modifica el cierre"
+    Convocatoria "1" o-- "*" Postulacion
+    Postulacion *-- "0..*" Entrevista
+    Postulacion *-- Disponibilidad
+    Postulacion --> EstadoPostulacion
+    Postulacion ..> Asistente : crea al admitir
+    OfertaDeTurno --> Turno
+    OfertaDeTurno --> EstadoOferta
+    OfertaDeTurno ..> PoliticaDeAsignacion : verifica traslape y tope
+    ConstanciaDeCorreccion --> CierreMensual
+```
+
+Para los turnos, el diseño completo agrega dos estados a `EstadoTurno` (ver 9.5):
+**SIN_CUBRIR** (el asistente renunció o fue dado de baja; I-16) y **NO_CUBIERTO**
+(terminó sin marca de entrada).
+
+## 8.8 Tabla de invariantes
 
 | Clase | Invariante | Error | Prueba |
 |-------|------------|-------|--------|
@@ -385,10 +482,12 @@ dataclasses inmutables: son los datos que cruzan la frontera del caso de uso.
 | `Dinero` | Decimal y >= 0 | `E-DATO-INVALIDO` | `TestDinero` |
 | `Mes`, `SemanaISO` | Existen en el calendario | `E-DATO-INVALIDO` | `TestSemanaYMes` |
 | `Usuario` | Un coordinador de laboratorio tiene exactamente 1 laboratorio | `E-DATO-INVALIDO` | `TestUsuario` |
+| `BloqueDisponible`, `Disponibilidad` | Día de la semana válido; fin > inicio; solo bloques del tipo correcto | `E-DATO-INVALIDO` | `tests/dominio/test_horario.py::TestDisponibilidad` |
 | `Asistente` | 0 < tope ≤ 168, Decimal, categoría A o B | `E-DATO-INVALIDO` | `tests/dominio/test_horario.py::TestAsistente` |
-| `Turno` | Exactamente un asistente; mismo día; transiciones solo desde PENDIENTE | `E-DATO-INVALIDO`, `E-TRANSICION-INVALIDA` | `TestTurno` |
+| `Turno` | Exactamente un asistente; mismo día; transiciones solo desde PENDIENTE; se acepta solo antes de empezar | `E-DATO-INVALIDO`, `E-TRANSICION-INVALIDA`, `E-EN-EL-PASADO` | `TestTurno` |
 | `Reserva` | ≤ 2 h; mismo día; llegada dentro de los 15 min | `E-RESERVA-MUY-LARGA`, `E-TRANSICION-INVALIDA` | `tests/dominio/test_reservas.py` |
-| `Tarifario` | Tarifa > 0 para A y B; recargo ≥ 0; vigencia coherente | `E-DATO-INVALIDO` | `tests/dominio/test_pagos.py::TestTarifario` |
+| `Tarifario` | Fechas de vigencia válidas y coherentes; una tarifa en `Dinero` > 0 para A y B (y ninguna otra categoría); recargo ≥ 0 | `E-DATO-INVALIDO` | `tests/dominio/test_pagos.py::TestTarifario` |
+| `Asistencia` | Salida > entrada; las dos el mismo día, que es el del turno; hora local | `E-DATO-INVALIDO` | `TestAsistenciaYRecargo` |
 | `CatalogoDeTarifas` | Vigencias sin traslape | `E-DATO-INVALIDO` | ídem |
-| `LiquidacionAsistente` | Horas ≥ 0; sin horas pagadas no hay monto | `E-DATO-INVALIDO` | `TestLiquidacionYCierre` |
-| `CierreMensual` | Mes terminado; 1 liquidación por asistente; sin métodos que lo modifiquen | `E-MES-NO-TERMINADO`, `E-DATO-INVALIDO` | ídem |
+| `LiquidacionAsistente` | Datos obligatorios y tipos; horas ≥ 0; sin horas pagadas no hay monto | `E-DATO-INVALIDO` | `TestLiquidacionYCierre` |
+| `CierreMensual` | Fecha de cierre válida; mes terminado; solo liquidaciones; 1 por asistente; sin métodos que lo modifiquen | `E-MES-NO-TERMINADO`, `E-DATO-INVALIDO` | ídem |

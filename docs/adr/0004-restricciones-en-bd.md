@@ -13,12 +13,13 @@ Se repiten como restricciones de PostgreSQL las invariantes cuya violación ser�
 | Invariante | Restricción |
 |------------|-------------|
 | Un asistente no tiene turnos traslapados | `EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&) WHERE estado <> 'RECHAZADO'` |
-| Un laboratorio tiene un solo responsable a la vez | `EXCLUDE ... (laboratorio_id WITH =, tsrange WITH &&)` |
+| Un laboratorio tiene un solo responsable a la vez | `EXCLUDE USING gist (laboratorio_id WITH =, tsrange(inicio, fin) WITH &&) WHERE estado <> 'RECHAZADO'` |
+| Un turno y una reserva empiezan y terminan el mismo día | `CHECK (inicio::date = fin::date)` en `turno` y en `reserva` |
 | Una máquina no se reserva dos veces | `EXCLUDE ... (maquina_id WITH =, tsrange WITH &&) WHERE estado IN ('ACTIVA','EN_USO')` |
 | Una reserva dura 2 h como máximo | `CHECK (fin - inicio <= interval '2 hours')` |
-| Los tarifarios no se traslapan | `EXCLUDE ... (daterange(desde, hasta, '[]') WITH &&)` |
+| Los tarifarios no se traslapan | `EXCLUDE USING gist (daterange(vigente_desde, vigente_hasta, '[]') WITH &&)` |
 | Un mes se cierra una sola vez | `PRIMARY KEY (anio, mes)` |
-| Un mes cerrado no se modifica | Trigger `BEFORE UPDATE OR DELETE` que lanza un error |
+| Un mes cerrado no se modifica | Triggers `BEFORE UPDATE OR DELETE` y `BEFORE TRUNCATE` que lanzan un error, y un trigger `BEFORE INSERT` en `liquidacion` que solo acepta filas en la misma transacción que creó el cierre |
 
 El repositorio traduce cada violación al **mismo error de dominio** (`E-TRASLAPE`,
 `E-MAQUINA-OCUPADA`…), así que el caso de uso y la pantalla no distinguen quién la

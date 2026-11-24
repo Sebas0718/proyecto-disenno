@@ -54,11 +54,11 @@ Las **tácticas** son las decisiones de diseño con que se logra cada respuesta.
 
 **Tácticas:**
 - Hay redundancia activa: 2 o más réplicas de la API detrás de un balanceador.
-- Cada réplica tiene un *health check* (`/api/salud`) y se reinicia sola si falla (`restart: unless-stopped`).
+- Cada réplica tiene una verificación de salud (*health check*, `/api/salud`): el balanceador deja de enviarle tráfico a la que no responde, y si el proceso se cae, Docker la levanta de nuevo (`restart: unless-stopped`). Docker solo no reinicia un contenedor que sigue vivo pero "no saludable"; por eso en producción es el balanceador nginx el que lo saca de servicio (ADR-0015).
 - PostgreSQL usa replicación en *streaming* con un nodo de respaldo.
 - Las tareas periódicas son idempotentes y pueden correr en cualquier réplica.
 
-Detalle en [05-arquitectura.md](05-arquitectura.md#despliegue) y en el [ADR-0015](adr/0015-alta-disponibilidad.md).
+Detalle en [05-arquitectura.md](05-arquitectura.md#54-despliegue) y en el [ADR-0015](adr/0015-alta-disponibilidad.md).
 
 ### AC-03 Aislamiento de carga
 | Parte | Valor |

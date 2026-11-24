@@ -48,7 +48,7 @@ sequenceDiagram
     Note over U,A: Si una regla falla: ErrorDeDominio → ROLLBACK → 409/403/404/422 {codigo, mensaje}
 ```
 
-## 9.2 Secuencia · CU-15 Reservar máquina (y CU-16)
+## 9.2 Secuencia · CU-15 Reservar máquina (con CU-16b y CU-16)
 
 ```mermaid
 sequenceDiagram
@@ -60,6 +60,8 @@ sequenceDiagram
     participant T as UnidadDeTrabajo
     participant R as Reserva
     participant P as PoliticaDeReserva
+    participant G as RegistrarLlegada
+    participant L as LiberarReservasNoPresentadas
 
     E->>W: elige laboratorio y fecha
     W->>A: GET ocupacion (franjas abiertas + máquinas)
@@ -78,11 +80,21 @@ sequenceDiagram
     A-->>W: 201
     W-->>E: "Preséntese antes de las HH:MM"
 
-    Note over A,T: Cada minuto (tarea de fondo, CU-16)
-    A->>U: LiberarReservasNoPresentadas.ejecutar()
-    U->>T: reservas.sin_presentarse(ahora)
-    U->>R: liberar_por_ausencia(ahora)  (ACTIVA → LIBERADA)
-    U->>T: actualizar(r) · confirmar()
+    alt llega a tiempo (CU-16b)
+      E->>W: toca "Ya llegué"
+      W->>A: POST /api/reservas/{id}/llegada
+      A->>G: ejecutar(comando)
+      G->>T: reservas.obtener(id)
+      G->>R: registrar_llegada(ahora)  (ACTIVA → EN_USO, solo en los primeros 15 min)
+      G->>T: actualizar(r) · confirmar()
+      A-->>W: 200 {EN_USO}
+    else no llega
+      Note over A,L: Cada minuto, la tarea de fondo de la API (CU-16)
+      A->>L: ejecutar()
+      L->>T: reservas.sin_presentarse(ahora)
+      L->>R: liberar_por_ausencia(ahora)  (ACTIVA → LIBERADA)
+      L->>T: actualizar(r) · confirmar()
+    end
 ```
 
 ## 9.3 Secuencia · CU-19 Cerrar el mes
@@ -150,16 +162,19 @@ flowchart TD
 stateDiagram-v2
     [*] --> CONFIRMADO: asignar() dentro de la disponibilidad
     [*] --> PENDIENTE_ACEPTACION: asignar() fuera de la disponibilidad
-    PENDIENTE_ACEPTACION --> CONFIRMADO: aceptar() [solo el asistente]
+    PENDIENTE_ACEPTACION --> CONFIRMADO: aceptar(ahora) [el asistente del turno, activo, antes de que empiece]
     PENDIENTE_ACEPTACION --> RECHAZADO: rechazar() [solo el asistente] / avisar al coordinador
     RECHAZADO --> [*]
-    CONFIRMADO --> SIN_ASIGNAR: asistente renuncia o es dado de baja (CU-06, diseño)
-    CONFIRMADO --> NO_CUBIERTO: termina sin marca de entrada (CU-13, diseño)
+    CONFIRMADO --> SIN_CUBRIR: asistente renuncia o es dado de baja / avisar al coordinador, cancelar reservas (CU-06, diseño)
+    PENDIENTE_ACEPTACION --> SIN_CUBRIR: asistente renuncia o es dado de baja (CU-06, diseño)
+    SIN_CUBRIR --> [*]: el coordinador asigna la franja a otra persona (turno nuevo, CU-07)
+    CONFIRMADO --> NO_CUBIERTO: nadie marcó entrada / avisar al coordinador, cancelar reservas (CU-13, diseño)
     CONFIRMADO --> CUBIERTO: hubo entrada y salida (CU-13, diseño)
 ```
 
 Implementados: PENDIENTE_ACEPTACION, CONFIRMADO y RECHAZADO. Los demás estados
-pertenecen a casos de uso diseñados pero no programados.
+pertenecen a casos de uso diseñados pero no programados. SIN_CUBRIR es el turno "sin
+asignar" de CU-14: conserva quién lo tenía, pero ya no abre el laboratorio (I-16).
 
 ## 9.6 Estados · Reserva
 
@@ -195,6 +210,26 @@ stateDiagram-v2
       PUBLICADA --> VENCIDA: 24 h antes del turno
       TOMADA --> APROBADA: aprobar [sin traslape y dentro del tope]
       TOMADA --> RECHAZADA: rechazar (sin razón)
+    }
+```
+
+## 9.8 Estados · Convocatoria y Postulación
+
+```mermaid
+stateDiagram-v2
+    state Convocatoria {
+      [*] --> ABIERTA: abrir (CU-01) [no hay otra abierta ese semestre]
+      ABIERTA --> CERRADA: llega la fecha de cierre o el coordinador la cierra
+      CERRADA --> [*]
+    }
+    state Postulacion {
+      [*] --> RECIBIDA: postularse (CU-02) [convocatoria ABIERTA]
+      RECIBIDA --> EN_ENTREVISTA: citar (CU-03)
+      RECIBIDA --> RECHAZADA: rechazar (CU-04)
+      EN_ENTREVISTA --> ADMITIDA: admitir con categoría y tope (CU-04) / crea Asistente ACTIVO
+      EN_ENTREVISTA --> RECHAZADA: rechazar (CU-04)
+      ADMITIDA --> [*]
+      RECHAZADA --> [*]: puede postularse otra vez el semestre siguiente
     }
 ```
 

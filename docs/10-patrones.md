@@ -76,11 +76,11 @@ Para cada patrón: **qué problema resuelve aquí**, **dónde está** en el cód
   - los repositorios Postgres adaptan filas a objetos y traducen las violaciones de restricciones a errores de dominio;
   - `app.py` adapta los errores de dominio a HTTP.
 
-### Test doubles (Meszaros)
-- **Dónde:** `tests/dobles.py`:
-  - `RelojFijo` es un *stub*;
-  - `NotificadorEspia` y `ExportadorEspia` son *spies*;
-  - `UnidadDeTrabajoEnMemoria` es un *fake*.
+### Dobles de prueba (*test doubles*, Meszaros)
+- **Dónde:**
+  - `RelojFijo` es un *stub* (respuesta fija), en `tests/dobles.py`;
+  - `NotificadorEspia` y `ExportadorEspia` son *spies* (espías: guardan lo que se les pidió), en `tests/dobles.py`;
+  - `UnidadDeTrabajoEnMemoria` es un *fake* (implementación real pero simplificada), en `src/compulab/infraestructura/memoria/`. Vive en el código de producción porque también sirve para correr la demo sin base de datos.
 
   Cumplen el requisito "pruebas con dobles, no con base de datos".
 
@@ -93,12 +93,12 @@ Para cada patrón: **qué problema resuelve aquí**, **dónde está** en el cód
 | **LSP** | Cualquier `UnidadDeTrabajo` (Postgres o memoria) sirve a los casos de uso. Las pruebas de integración corren el mismo caso de uso sobre PostgreSQL |
 | **ISP** | Puertos pequeños (`Reloj` tiene un solo método) en lugar de un "servicio de infraestructura" gigante |
 | **DIP** (inversión de dependencias) | La aplicación define las interfaces; la infraestructura depende de ellas, y no al revés (verificado por FF-1) |
-| **Tell, don't ask** | `turno.aceptar()` en lugar de `turno.estado = CONFIRMADO` |
-| **Fail fast** | Invariantes en el constructor: nunca existe un objeto inválido |
+| **Decir, no preguntar** (*Tell, don't ask*) | `turno.aceptar(ahora)` en lugar de `turno.estado = CONFIRMADO` |
+| **Fallar pronto** (*Fail fast*) | Invariantes en el constructor: nunca existe un objeto inválido |
 
 ## 10.4 Antipatrones evitados
 
 - **Modelo anémico:** las reglas están en el dominio y no en "servicios" con getters y setters.
-- **Smart UI:** la pantalla **anticipa** errores, pero **nunca decide**. El servidor verifica todo (AC-07).
+- **Interfaz inteligente** (*Smart UI*): la pantalla **anticipa** errores, pero **nunca decide**. El servidor verifica todo (AC-07).
 - **Reloj escondido:** ningún `datetime.now()` en el dominio (FF-2). La hora siempre se inyecta.
 - **Float para dinero:** `Dinero` rechaza `float`.

@@ -110,7 +110,7 @@ flowchart TB
 | Atributo | Respuesta de la arquitectura |
 |----------|-------------------------------|
 | Disponibilidad (AC-02) | Dos réplicas sin estado en nodos distintos y PostgreSQL con réplica. Si cae un nodo, el otro sigue atendiendo. |
-| Aislamiento de carga (AC-03) | Contenedores y base propios, con CPU y memoria reservadas (`deploy.resources.reservations`). No se comparte la base con matrícula. |
+| Aislamiento de carga (AC-03) | Contenedores y base propios, con memoria reservada (`deploy.resources.reservations` en `docker-compose.yml`; en producción también CPU). No se comparte la base con matrícula. |
 | Rendimiento (AC-01) | Réplicas horizontales, índices, reglas evaluadas con los datos de una semana y *pool* de conexiones (mejora prevista). |
 | Integridad (AC-05) | Las transacciones y las restricciones `EXCLUDE` están en un solo primario: no hay escrituras en dos lugares. |
 | Modificabilidad (AC-04) | Las tarifas son datos; las reglas y los formatos están detrás de interfaces. |

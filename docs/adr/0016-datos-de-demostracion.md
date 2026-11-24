@@ -18,6 +18,13 @@ la semana siguiente no habría turnos futuros para reservar.
 Se cargan **con los mismos repositorios** del sistema, tanto en memoria como en
 PostgreSQL, así que hay una sola fuente de verdad para los datos de ejemplo.
 
+## Alternativas consideradas
+| Alternativa | Por qué no |
+|-------------|------------|
+| Un script SQL con fechas fijas | A la semana siguiente ya no hay turnos futuros; habría que editarlo antes de cada demo. |
+| Cargar los datos solo en memoria | No probaría el adaptador de PostgreSQL ni sus restricciones. |
+
 ## Consecuencias
 - **A favor:** la demo siempre tiene sentido, y cargarla también prueba los repositorios.
+- **Cuidado:** en PostgreSQL los datos se cargan solo si la base está vacía. Si el volumen `datos-postgres` es de otra semana, los turnos quedan en esa semana y hoy todos los laboratorios aparecen cerrados. Antes de presentar: `docker compose down -v && docker compose up -d`.
 - **En contra:** las cifras exactas del cierre cambian según el mes en que se presente. Las pruebas automáticas usan datos fijos.
