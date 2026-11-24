@@ -86,10 +86,21 @@ def test_pc4_bloque_no_declarado_queda_pendiente_y_se_avisa_al_asistente(esc):
     assert len(esc.notificador.para("A1")) == 1
 
 
-def test_pc5_el_turno_queda_persistido_y_cuenta_para_las_siguientes_asignaciones(esc):
+# En las pruebas de reglas se exige el mensaje del DOMINIO (con laboratorio, horas o
+# tope). El almacén en memoria imita las restricciones de PostgreSQL y lanzaría el
+# mismo tipo de error con otro mensaje: así la prueba falla si se borra la regla.
+
+
+def test_pc5_el_turno_queda_persistido_y_cuenta_para_el_traslape(esc):
     asignar(esc, hora_inicio=time(8), hora_fin=time(12))
-    with pytest.raises(TraslapeDeTurno):
+    with pytest.raises(TraslapeDeTurno, match="ya tiene un turno en LAB-1 el 16/11 de 08:00"):
         asignar(esc, laboratorio_id="LAB-2", solicitante_id="SOP", hora_inicio=time(11))
+
+
+def test_pc5_el_turno_queda_persistido_y_cuenta_para_el_tope(esc):
+    asignar(esc, hora_inicio=time(8), hora_fin=time(16))  # 8 h de 10
+    with pytest.raises(TopeSemanalExcedido, match="ya tiene 8 h"):
+        asignar(esc, dia=dia(1), hora_inicio=time(8), hora_fin=time(11))
 
 
 # --- Extensiones ---------------------------------------------------------------------
@@ -142,7 +153,8 @@ def test_ext_6c_asistente_inactivo(esc, estado):
 
 def test_ext_7a_traslape_aunque_sea_en_otro_laboratorio_y_campus(esc):
     esc.con_turno(en(dia(0), 10, 14), laboratorio_id="LAB-2")
-    with pytest.raises(TraslapeDeTurno, match="LAB-2"):
+    # Indica el laboratorio y las horas del turno con que choca.
+    with pytest.raises(TraslapeDeTurno, match="LAB-2 el 16/11 de 10:00 a 14:00"):
         asignar(esc, hora_inicio=time(8), hora_fin=time(11))
 
 
@@ -159,14 +171,17 @@ def test_ext_7a_un_turno_rechazado_no_cuenta_como_traslape(esc):
 def test_ext_7b_el_laboratorio_ya_tiene_responsable_en_esa_franja(esc):
     esc.con_asistente(asistente("A2"))
     esc.con_turno(en(dia(0), 10, 14), asistente_id="A2")
-    with pytest.raises(LaboratorioYaCubierto):
+    with pytest.raises(LaboratorioYaCubierto, match="LAB-1 ya tiene un turno de 10:00 a 14:00"):
         asignar(esc, hora_inicio=time(8), hora_fin=time(11))
+    assert len(esc.almacen.turnos) == 1
 
 
 def test_ext_8a_supera_el_tope_semanal_sumando_todos_los_laboratorios(esc):
     esc.con_turno(en(dia(1), 8, 12), laboratorio_id="LAB-1")
     esc.con_turno(en(dia(2), 8, 12), laboratorio_id="LAB-2")  # 8 h de 10
-    with pytest.raises(TopeSemanalExcedido, match="10 h"):
+    # Indica las horas que ya tiene, las que tendría y el tope.
+    detalle = "ya tiene 8 h .* llegaría a 11 h .* tope es 10 h"
+    with pytest.raises(TopeSemanalExcedido, match=detalle):
         asignar(esc, dia=dia(3), hora_inicio=time(8), hora_fin=time(11))  # 11 h
     assert len(esc.almacen.turnos) == 2
 

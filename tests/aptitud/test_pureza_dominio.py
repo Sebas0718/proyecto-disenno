@@ -34,6 +34,12 @@ def test_el_verificador_si_revisa_archivos_del_dominio():
         ("from datetime import datetime\nx = datetime.now()\n", "datetime.now()"),
         ("import datetime\nx = datetime.date.today()\n", "date.today()"),
         ("datos = open('planilla.csv').read()\n", "open()"),
+        ("from datetime import datetime as dt\nx = dt.now()\n", "dt.now()"),
+        ("from datetime import date as d\nx = d.today()\n", "d.today()"),
+        ("import datetime as dt\nx = dt.datetime.now()\n", "datetime.now()"),
+        ("import importlib\n", "importlib"),
+        ("import logging\n", "logging"),
+        ("m = __import__('os')\n", "__import__()"),
     ],
 )
 def test_detecta_violaciones_plantadas(tmp_path, codigo, esperado):

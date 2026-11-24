@@ -27,6 +27,14 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 
 ## 11.2 Contratos → pruebas (verificación del requisito "una por poscondición y por extensión")
 
+Las pruebas de reglas no solo revisan el **tipo** de error: exigen el **mensaje del
+dominio** (con el laboratorio, las horas o el tope). El almacén en memoria que se usa como
+doble imita las restricciones de PostgreSQL y lanzaría el mismo tipo de error con otro
+mensaje; así, si alguien borra la regla del dominio, la prueba falla. Se comprobó quitando
+una a una `SinTraslapes`, `UnResponsablePorLaboratorio`, `DentroDelTopeSemanal`,
+`MaquinaLibre`, `SeisHorasPorSemana` y la verificación de mes cerrado: en cada caso falla al
+menos una prueba de la tabla.
+
 ### CO-01 / CU-07 (`tests/aplicacion/test_asignar_turno.py`)
 | Elemento | Prueba |
 |----------|--------|
@@ -34,7 +42,7 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 | PC2 | `test_pc2_el_turno_queda_asociado_a_laboratorio_asistente_dia_horas_y_coordinador` |
 | PC3 | `test_pc3_bloque_declarado_queda_confirmado` |
 | PC4 | `test_pc4_bloque_no_declarado_queda_pendiente_y_se_avisa_al_asistente` |
-| PC5 | `test_pc5_el_turno_queda_persistido_y_cuenta_para_las_siguientes_asignaciones` |
+| PC5 | `test_pc5_el_turno_queda_persistido_y_cuenta_para_el_traslape`, `…_cuenta_para_el_tope` |
 | 4a | `test_ext_4a_laboratorio_inexistente` |
 | 4b | `test_ext_4b_coordinador_de_otro_laboratorio_no_puede_asignar`, `…_un_estudiante_no_puede_asignar`, `…_el_coordinador_de_soporte_puede_asignar_en_cualquier_laboratorio` |
 | 5a | `test_ext_5a_hora_de_fin_no_posterior_al_inicio` |
@@ -49,6 +57,8 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 | 9a2 | `test_ext_9a2_el_asistente_rechaza_y_se_avisa_al_coordinador` |
 | 9a3 | `test_ext_9a3_solo_el_asistente_del_turno_puede_responder` |
 | 9a4 | `test_ext_9a4_no_se_responde_un_turno_que_no_esta_pendiente` |
+| 9a5 | `test_ext_9a5_un_asistente_inactivo_no_puede_aceptar[RENUNCIO]`, `[DADO_DE_BAJA]` |
+| 9a6 | `test_ext_9a6_no_se_acepta_un_turno_que_ya_empezo` |
 
 ### CO-02 / CU-15 (`tests/aplicacion/test_reservar_maquina.py`)
 | Elemento | Prueba |
@@ -57,7 +67,7 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 | PC2 | `test_pc2_la_reserva_queda_asociada_al_estudiante_maquina_y_franja` |
 | PC3 | `test_pc3_la_reserva_queda_activa` |
 | PC4 | `test_pc4_el_limite_de_llegada_es_el_inicio_mas_15_minutos` |
-| PC5 | `test_pc5_la_reserva_queda_persistida_y_ocupa_la_maquina` |
+| PC5 | `test_pc5_la_reserva_queda_persistida_y_ocupa_la_maquina`, `test_pc5_sus_horas_cuentan_para_el_limite_semanal` |
 | 4a | `test_ext_4a_solo_los_estudiantes_reservan` |
 | 5a | `test_ext_5a_maquina_inexistente` |
 | 5b | `test_ext_5b_maquina_fuera_de_servicio` |
@@ -69,6 +79,7 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 | 9a | `test_ext_9a_ya_tiene_una_reserva_activa` |
 | 10a | `test_ext_10a_mas_de_seis_horas_en_la_semana`, `…_las_canceladas_no_cuentan_para_el_limite` |
 | 11a | `test_ext_11a_si_no_se_presenta_en_15_minutos_se_libera_y_la_maquina_queda_libre` |
+| CU-16b (llegada) | `test_cu16b_si_llega_a_tiempo_la_reserva_queda_en_uso_y_no_se_libera`, `…_la_llegada_solo_se_registra_en_los_primeros_15_minutos[-5]`, `[15]`, `…_solo_quien_reservo_registra_su_llegada`, `…_la_reserva_no_existe`; `tests/api/test_api.py::test_registrar_llegada_deja_la_reserva_en_uso` |
 
 ### CO-03 / CU-19 (`tests/aplicacion/test_cerrar_mes.py`)
 | Elemento | Prueba |
@@ -99,7 +110,7 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 | AC-05 Integridad | Restricciones EXCLUDE, `FOR UPDATE`, unidad de trabajo | `tests/integracion/test_postgres.py` |
 | AC-06 Usabilidad móvil | Mobile-first, botones de 44 px, una columna | `web/css/estilos.css`; [14-ux-ui.md](14-ux-ui.md) |
 | AC-07 Seguridad | Permisos en el dominio verificados en el servidor | `Usuario.puede_*`; pruebas `test_ext_4b_*`, `test_ext_2a_*`, `tests/api/test_api.py` |
-| AC-08 Testabilidad | Hexagonal, dobles, FF-1, FF-2 | `uv run pytest` → 153 pruebas en ~1,5 s (más 7 de integración con `-m integracion`); `tests/aptitud/` |
+| AC-08 Testabilidad | Hexagonal, dobles, FF-1, FF-2 | `uv run pytest` → 179 pruebas en ~1,5 s (más 7 de integración con `-m integracion`); `tests/aptitud/` |
 
 ## 11.4 Interpretaciones → ADR → prueba
 

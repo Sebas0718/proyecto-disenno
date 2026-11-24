@@ -79,8 +79,19 @@ def test_pc4_el_limite_de_llegada_es_el_inicio_mas_15_minutos(esc):
 
 def test_pc5_la_reserva_queda_persistida_y_ocupa_la_maquina(esc):
     reservar(esc, *franja(0, 9, 11))
-    with pytest.raises(MaquinaOcupada):
+    # Mensaje del dominio (el almacén en memoria daría otro sin las horas).
+    with pytest.raises(MaquinaOcupada, match="LAB-1-1 ya está reservada de 09:00 a 11:00"):
         reservar(esc, *franja(0, 10, 12), solicitante_id="E2")
+
+
+def test_pc5_sus_horas_cuentan_para_el_limite_semanal(esc):
+    reservar(esc, *franja(0, 9, 11))  # 2 h, guardada por el caso de uso
+    esc.reloj.momento = en(dia(0), 11, 12).inicio  # ya terminó: no es "activa"
+    esc.con_reserva(en(dia(0), 13, 15), estado=EstadoReserva.LIBERADA, maquina_id="M-LAB-1-2")
+    esc.con_reserva(en(dia(0), 15, 16), estado=EstadoReserva.LIBERADA, maquina_id="M-LAB-1-2")
+    # 2 h guardadas + 3 h liberadas = 5 h; sin contar la guardada serían 3 h y pasaría.
+    with pytest.raises(LimiteSemanalDeReservas, match="ya reservó 5 h"):
+        reservar(esc, *franja(1, 9, 11))
 
 
 def test_dos_turnos_seguidos_cubren_una_reserva_que_cruza_de_uno_a_otro(esc):

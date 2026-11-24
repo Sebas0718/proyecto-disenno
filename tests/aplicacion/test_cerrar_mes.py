@@ -143,6 +143,9 @@ def test_pc6_el_cierre_queda_registrado_y_el_mes_cerrado(esc):
     cerrar(esc)
     assert OCTUBRE in esc.almacen.cierres
     assert esc.almacen.cierres[OCTUBRE].total == Dinero(Decimal("2000.00"))
+    # "...y el mes quedó cerrado: otra solicitud para el mismo mes se rechaza."
+    with pytest.raises(MesYaCerrado, match="ya se cerró"):
+        cerrar(esc)
 
 
 def test_pc7_se_genera_el_archivo_para_becas_con_una_fila_por_liquidacion(esc):
@@ -178,9 +181,11 @@ def test_ext_3b_un_mes_cerrado_no_se_vuelve_a_calcular(esc):
     trabajo(esc, "A1", MARTES_6, 8, 10)
     primero = cerrar(esc).cierre
     trabajo(esc, "A1", MARTES_6 + timedelta(days=1), 8, 10)  # dato que llega tarde
-    with pytest.raises(MesYaCerrado):
+    # El caso de uso lo detecta antes de calcular (mensaje propio, no el del almacén).
+    with pytest.raises(MesYaCerrado, match="ya se cerró"):
         cerrar(esc)
     assert esc.almacen.cierres[OCTUBRE].total == primero.total
+    assert len(esc.exportador.exportados) == 1  # no se generó otro archivo
 
 
 def test_ext_4a_sin_asistencias_el_cierre_queda_vacio(esc):

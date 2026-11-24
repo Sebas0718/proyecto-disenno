@@ -122,6 +122,8 @@ flowchart LR
   - **9a2.** El asistente rechaza: el turno queda RECHAZADO, deja de ocupar su tiempo y el sistema avisa al coordinador que lo asignó.
   - **9a3.** Alguien que no es el asistente del turno intenta responder: `E-NO-AUTORIZADO`.
   - **9a4.** El turno ya no estaba pendiente: `E-TRANSICION-INVALIDA`.
+  - **9a5.** El asistente quiere aceptar, pero mientras el turno estaba pendiente renunció o lo dieron de baja: `E-ASISTENTE-INACTIVO`. El turno sigue pendiente.
+  - **9a6.** El asistente quiere aceptar un turno que ya empezó: `E-EN-EL-PASADO`. El turno sigue pendiente.
 
 En todas las extensiones que rechazan la operación, **no se guarda nada**.
 

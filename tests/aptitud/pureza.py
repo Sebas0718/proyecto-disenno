@@ -6,8 +6,9 @@ cada archivo del dominio y reporta:
 
 - imports de módulos que tocan el exterior (red, archivos, procesos, bases de
   datos, frameworks, hora del sistema, azar);
-- llamadas que leen el reloj (``datetime.now()``, ``date.today()``...);
-- llamadas a ``open()``.
+- llamadas que leen el reloj (``datetime.now()``, ``date.today()``...), también
+  cuando se importaron con otro nombre (``from datetime import datetime as dt``);
+- llamadas a ``open()``, ``print()``, ``input()`` y ``__import__()``.
 
 Se usa el árbol sintáctico y no una búsqueda de texto para no confundir un
 comentario o un string que diga "datetime.now" con una llamada real.
@@ -29,11 +30,13 @@ MODULOS_PROHIBIDOS = frozenset(
         "sqlite3", "psycopg", "psycopg2", "sqlalchemy", "fastapi", "starlette", "pydantic",
         # reloj y azar
         "time", "random", "secrets", "uuid", "zoneinfo",
+        # puertas traseras: importar por nombre, builtins y bitácoras (escriben a disco)
+        "importlib", "builtins", "logging",
     }
 )  # fmt: skip
 LECTURAS_DE_RELOJ = frozenset({"now", "today", "utcnow", "fromtimestamp", "utcfromtimestamp"})
 DUENOS_DEL_RELOJ = frozenset({"datetime", "date"})
-FUNCIONES_PROHIBIDAS = frozenset({"open", "input", "print"})
+FUNCIONES_PROHIBIDAS = frozenset({"open", "input", "print", "__import__"})
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,8 @@ class _Visitante(ast.NodeVisitor):
     def __init__(self, archivo: Path) -> None:
         self.archivo = archivo
         self.violaciones: list[Violacion] = []
+        # Nombres con que este archivo se refiere a datetime/date (incluye alias).
+        self.duenos_del_reloj = set(DUENOS_DEL_RELOJ)
 
     def _reportar(self, nodo: ast.AST, detalle: str) -> None:
         self.violaciones.append(Violacion(self.archivo, getattr(nodo, "lineno", 0), detalle))
@@ -66,13 +71,17 @@ class _Visitante(ast.NodeVisitor):
     def visit_ImportFrom(self, nodo: ast.ImportFrom) -> None:
         if nodo.module and nodo.level == 0 and _raiz(nodo.module) in MODULOS_PROHIBIDOS:
             self._reportar(nodo, f"import prohibido en el dominio: {nodo.module}")
+        if nodo.module == "datetime":
+            for alias in nodo.names:
+                if alias.name in DUENOS_DEL_RELOJ and alias.asname:
+                    self.duenos_del_reloj.add(alias.asname)
 
     def visit_Call(self, nodo: ast.Call) -> None:
         funcion = nodo.func
         if isinstance(funcion, ast.Attribute) and funcion.attr in LECTURAS_DE_RELOJ:
             dueno = funcion.value
             nombre = dueno.attr if isinstance(dueno, ast.Attribute) else getattr(dueno, "id", "")
-            if nombre in DUENOS_DEL_RELOJ:
+            if nombre in self.duenos_del_reloj:
                 self._reportar(nodo, f"lectura del reloj del sistema: {nombre}.{funcion.attr}()")
         if isinstance(funcion, ast.Name) and funcion.id in FUNCIONES_PROHIBIDAS:
             self._reportar(nodo, f"llamada prohibida en el dominio: {funcion.id}()")
