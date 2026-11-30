@@ -61,18 +61,19 @@ CREATE TABLE turno (
     inicio          timestamp NOT NULL,
     fin             timestamp NOT NULL,
     estado          text NOT NULL
-                    CHECK (estado IN ('PENDIENTE_ACEPTACION', 'CONFIRMADO', 'RECHAZADO')),
+                    CHECK (estado IN ('PENDIENTE_ACEPTACION', 'CONFIRMADO', 'RECHAZADO', 'SIN_ASIGNAR', 'CUBIERTO', 'NO_CUBIERTO')),
+    entrada_real    timestamp,
     CHECK (fin > inicio),
     CHECK (inicio::date = fin::date),
     -- Regla 1 del enunciado: un asistente no tiene dos turnos que se traslapen,
     -- en ningún laboratorio ni campus.
     CONSTRAINT turno_sin_traslape_del_asistente
         EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&)
-        WHERE (estado <> 'RECHAZADO'),
+        WHERE (estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR')),
     -- "Exactamente una persona responsable": un laboratorio no tiene dos turnos a la vez.
     CONSTRAINT turno_un_responsable_por_laboratorio
         EXCLUDE USING gist (laboratorio_id WITH =, tsrange(inicio, fin) WITH &&)
-        WHERE (estado <> 'RECHAZADO')
+        WHERE (estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR'))
 );
 
 CREATE INDEX turno_por_asistente ON turno (asistente_id, inicio);
@@ -104,6 +105,8 @@ CREATE INDEX reserva_activas ON reserva (inicio) WHERE estado = 'ACTIVA';
 -- --------------------------------------------------------------------------
 -- Asistencias (marcas reales de entrada y salida)
 -- --------------------------------------------------------------------------
+CREATE SEQUENCE asistencia_numero;
+
 CREATE TABLE asistencia (
     id                 text PRIMARY KEY,
     turno_id           text NOT NULL UNIQUE REFERENCES turno (id),
@@ -120,6 +123,8 @@ CREATE INDEX asistencia_por_entrada ON asistencia (entrada);
 -- --------------------------------------------------------------------------
 -- Tarifas (datos con vigencia, ADR-0006)
 -- --------------------------------------------------------------------------
+CREATE SEQUENCE tarifario_numero;
+
 CREATE TABLE tarifario (
     id                  text PRIMARY KEY,
     vigente_desde       date NOT NULL,
@@ -207,3 +212,63 @@ CREATE TRIGGER cierre_mensual_sin_truncate
 CREATE TRIGGER liquidacion_sin_truncate
     BEFORE TRUNCATE ON liquidacion
     FOR EACH STATEMENT EXECUTE FUNCTION impedir_modificar_mes_cerrado();
+
+-- --------------------------------------------------------------------------
+-- Reclutamiento (CU-01 a CU-04)
+-- --------------------------------------------------------------------------
+CREATE SEQUENCE convocatoria_numero;
+
+CREATE TABLE convocatoria (
+    id              text PRIMARY KEY,
+    semestre        text NOT NULL,
+    fecha_apertura  date NOT NULL,
+    fecha_cierre    date NOT NULL,
+    estado          text NOT NULL CHECK (estado IN ('ABIERTA', 'CERRADA')),
+    CHECK (fecha_cierre >= fecha_apertura)
+);
+
+CREATE SEQUENCE postulacion_numero;
+
+CREATE TABLE postulacion (
+    id                text PRIMARY KEY,
+    convocatoria_id   text NOT NULL REFERENCES convocatoria (id),
+    estudiante_id     text NOT NULL,
+    nombre_estudiante text NOT NULL,
+    estado            text NOT NULL CHECK (estado IN ('PENDIENTE', 'ENTREVISTADA', 'ADMITIDA', 'RECHAZADA')),
+    entrevistador_id  text,
+    entrevista_fecha  timestamp,
+    entrevista_res    text,
+    CONSTRAINT postulacion_convocatoria_estudiante_key UNIQUE (convocatoria_id, estudiante_id)
+);
+
+CREATE TABLE postulacion_laboratorio (
+    postulacion_id  text NOT NULL REFERENCES postulacion (id) ON DELETE CASCADE,
+    laboratorio_id  text NOT NULL REFERENCES laboratorio (id),
+    PRIMARY KEY (postulacion_id, laboratorio_id)
+);
+
+CREATE TABLE postulacion_bloque (
+    postulacion_id  text NOT NULL REFERENCES postulacion (id) ON DELETE CASCADE,
+    dia_semana      smallint NOT NULL CHECK (dia_semana BETWEEN 0 AND 6),
+    hora_inicio     time NOT NULL,
+    hora_fin        time NOT NULL,
+    CHECK (hora_fin > hora_inicio),
+    PRIMARY KEY (postulacion_id, dia_semana, hora_inicio)
+);
+
+-- --------------------------------------------------------------------------
+-- Ofertas de turno (CU-09 a CU-12)
+-- --------------------------------------------------------------------------
+CREATE SEQUENCE oferta_numero;
+
+CREATE TABLE oferta_turno (
+    id              text PRIMARY KEY,
+    turno_id        text NOT NULL REFERENCES turno (id),
+    laboratorio_id  text NOT NULL REFERENCES laboratorio (id),
+    ofrecido_por    text NOT NULL REFERENCES asistente (id),
+    inicio_turno    timestamp NOT NULL,
+    estado          text NOT NULL CHECK (
+                        estado IN ('PUBLICADA', 'TOMADA', 'RETIRADA', 'VENCIDA', 'APROBADA', 'RECHAZADA')
+                    ),
+    candidato_id    text REFERENCES asistente (id)
+);

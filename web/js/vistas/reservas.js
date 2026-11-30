@@ -2,8 +2,8 @@
 // solo ofrecen lo permitido (dentro de una franja abierta, máximo 2 h), así esos
 // errores no se pueden cometer desde la pantalla.
 import { api } from "../api.js";
-import { campo, conBotonOcupado, encabezado, lista, selectorLaboratorio, tarjeta, vacio } from "../componentes.js";
-import { avisar, el, icono, insigniaEstado } from "../dom.js";
+import { botonAccion, campo, conBotonOcupado, encabezado, lista, selectorLaboratorio, tarjeta, vacio } from "../componentes.js";
+import { avisar, confirmar, el, icono, insigniaEstado } from "../dom.js";
 import { aFecha, aHora, aMinutos, fechaCorta, hora, isoFecha, sumarMinutos } from "../formatos.js";
 
 const estado = { laboratorio: null, fecha: null, maquina: null };
@@ -87,7 +87,8 @@ export async function mostrar(contenedor, contexto) {
         el("div", { clase: "fila" }, selectorLab, campo("Fecha", inFecha)),
         el("h2", { style: "margin-top:1rem" }, `${fechaCorta(estado.fecha)} · ${ocupacion.laboratorio.nombre}`),
         franjas,
-        maquinas),
+        maquinas,
+        contexto.yo.es_asistente ? panelEstadoMaquinas(ocupacion.maquinas, recargar, contexto.refrescarAvisos) : null),
       el("div", { clase: "formulario" },
         formulario,
         tarjeta({ titulo: "Mis reservas", id: "mis-reservas" },
@@ -163,4 +164,31 @@ function formularioReserva(ocupacion, desde, recargar) {
     el("div", { clase: "fila" }, campo("Hora de inicio", inicio), campo("Duración", duracion)),
     resumen,
     el("div", { clase: "acciones" }, boton));
+}
+
+function panelEstadoMaquinas(maquinas, recargar, refrescarAvisos) {
+  return el("div", { style: "margin-top:1.25rem" },
+    el("h3", {}, "Reportar máquina (asistente)"),
+    lista(maquinas, (m) =>
+      el("li", { clase: "lista__item" },
+        el("span", {}, el("strong", {}, m.codigo), " · ", m.en_servicio ? "En servicio" : "Fuera de servicio"),
+        m.en_servicio
+          ? botonAccion("Fuera de servicio", async () => {
+              const ok = await confirmar(
+                `¿Marcar ${m.codigo} fuera de servicio?`,
+                "Se cancelarán todas sus reservas futuras activas y se avisará a los estudiantes.",
+                "Marcar fuera de servicio",
+              );
+              if (!ok) return;
+              const r = await api.cambiarEstadoMaquina(m.id, false);
+              avisar("Máquina fuera de servicio", `Se cancelaron ${r.reservas_canceladas} reservas futuras.`);
+              await refrescarAvisos();
+              await recargar();
+            }, { clase: "boton boton--peligro" })
+          : botonAccion("Marcar reparada", async () => {
+              await api.cambiarEstadoMaquina(m.id, true);
+              avisar("Máquina reparada", `${m.codigo} volvió al servicio.`);
+              await recargar();
+            }, { clase: "boton boton--primario" })),
+    "Sin máquinas."));
 }

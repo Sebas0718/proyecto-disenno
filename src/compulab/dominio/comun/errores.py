@@ -77,6 +77,14 @@ class LaboratorioYaCubierto(ReglaDeNegocioViolada):
     codigo = "E-LABORATORIO-CUBIERTO"
 
 
+class OfertaYaTomada(ReglaDeNegocioViolada):
+    codigo = "E-OFERTA-YA-TOMADA"
+
+
+class OfertaVencida(ReglaDeNegocioViolada):
+    codigo = "E-OFERTA-VENCIDA"
+
+
 # --- Reservas ------------------------------------------------------------------
 
 
@@ -117,3 +125,18 @@ class MesYaCerrado(ReglaDeNegocioViolada):
 
 class SinTarifarioVigente(ReglaDeNegocioViolada):
     codigo = "E-SIN-TARIFARIO"
+
+
+# --- Reclutamiento -------------------------------------------------------------
+
+
+class ConvocatoriaYaAbierta(ReglaDeNegocioViolada):
+    codigo = "E-CONVOCATORIA-ABIERTA"
+
+
+class ConvocatoriaCerrada(ReglaDeNegocioViolada):
+    codigo = "E-CONVOCATORIA-CERRADA"
+
+
+class PostulacionDuplicada(ReglaDeNegocioViolada):
+    codigo = "E-POSTULACION-DUPLICADA"

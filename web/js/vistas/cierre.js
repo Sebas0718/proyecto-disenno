@@ -10,7 +10,7 @@ let detalle = null;
 export async function mostrar(contenedor, contexto) {
   const ahora = aFecha(contexto.yo.ahora);
   const anterior = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
-  const cierres = await api.cierres();
+  const [cierres, tarifarios] = await Promise.all([api.cierres(), api.tarifarios()]);
   if (!detalle && cierres.length) detalle = await api.cierre(cierres[0].anio, cierres[0].mes);
   const recargar = () => mostrar(contenedor, contexto);
 
@@ -54,6 +54,28 @@ export async function mostrar(contenedor, contexto) {
       await recargar();
     });
 
+  const desde = el("input", { id: "tar-desde", clase: "campo", type: "date", required: true });
+  const hasta = el("input", { id: "tar-hasta", clase: "campo", type: "date" });
+  const tarifaA = el("input", { id: "tar-a", clase: "campo", type: "number", min: "1", step: "0.01", required: true, placeholder: "2500" });
+  const tarifaB = el("input", { id: "tar-b", clase: "campo", type: "number", min: "1", step: "0.01", required: true, placeholder: "2000" });
+  const recargo = el("input", { id: "tar-recargo", clase: "campo", type: "number", min: "0", step: "0.01", required: true, value: "50" });
+  const botonTarifario = el("button", { clase: "boton boton--secundario", type: "submit" }, "Registrar tarifario");
+
+  async function guardarTarifario(evento) {
+    evento.preventDefault();
+    await conBotonOcupado(botonTarifario, async () => {
+      await api.crearTarifario({
+        vigente_desde: desde.value,
+        vigente_hasta: hasta.value || null,
+        tarifa_a: tarifaA.value,
+        tarifa_b: tarifaB.value,
+        porcentaje_recargo: recargo.value,
+      });
+      avisar("Tarifario registrado", `Vigente desde ${desde.value}.`);
+      await recargar();
+    });
+  }
+
   contenedor.replaceChildren(
     encabezado("Cierre de mes", "Consolida las horas reales (marcas de entrada y salida) y calcula el pago para Becas."),
     el("div", { clase: "columnas" },
@@ -70,7 +92,19 @@ export async function mostrar(contenedor, contexto) {
             el("li", { clase: "lista__item" },
               el("span", {}, el("strong", {}, `${nombreMes(c.mes)} ${c.anio}`), el("br"), `${colones(c.total)} · ${c.asistentes} asistentes`),
               el("span", { clase: "acciones" }, botonVer(c), botonDescarga(c))),
-          "Todavía no se ha cerrado ningún mes.")))),
+          "Todavía no se ha cerrado ningún mes.")),
+        el("form", { clase: "tarjeta formulario", onsubmit: guardarTarifario },
+          el("h2", {}, "Tarifas y recargo"),
+          el("div", { clase: "fila" }, campo("Vigente desde", desde), campo("Hasta (opcional)", hasta)),
+          el("div", { clase: "fila" }, campo("Tarifa A (₡/h)", tarifaA), campo("Tarifa B (₡/h)", tarifaB)),
+          campo("Recargo nocturno / fin de semana (%)", recargo),
+          el("div", { clase: "acciones" }, botonTarifario),
+          lista(tarifarios, (t) =>
+            el("li", { clase: "lista__item" },
+              el("span", {},
+                el("strong", {}, `${t.vigente_desde} → ${t.vigente_hasta || "sin fin"}`), el("br"),
+                `Cat. A: ${colones(t.tarifa_a)} · Cat. B: ${colones(t.tarifa_b)} · Recargo ${decimal(t.porcentaje_recargo)} %`)),
+          "No hay tarifarios registrados.")))),
   );
 }
 

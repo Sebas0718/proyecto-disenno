@@ -2,8 +2,8 @@
 // El formulario anticipa las reglas (tope, disponibilidad) para prevenir errores,
 // pero la decisión final siempre es del servidor (el dominio).
 import { api } from "../api.js";
-import { campo, conBotonOcupado, encabezado, navegacionSemana, selectorLaboratorio, tarjeta } from "../componentes.js";
-import { avisar, el, insigniaEstado } from "../dom.js";
+import { botonAccion, campo, conBotonOcupado, encabezado, lista, navegacionSemana, selectorLaboratorio, tarjeta } from "../componentes.js";
+import { avisar, confirmar, el, insigniaEstado } from "../dom.js";
 import { DIAS, aFecha, fechaCorta, hora, horas, isoFecha, minutosEntre, sumarDias } from "../formatos.js";
 
 const estado = { laboratorio: null, fecha: null };
@@ -15,9 +15,12 @@ export async function mostrar(contenedor, { yo, refrescarAvisos }) {
   const propios = yo.rol === "COORDINADOR_SOPORTE" ? laboratorios : laboratorios.filter((l) => l.id === yo.laboratorio_id);
   if (!propios.some((l) => l.id === estado.laboratorio)) estado.laboratorio = propios[0].id;
 
-  const [horario, asistentes] = await Promise.all([
+  const [horario, asistentes, sinCubrir, ofertas, reporte] = await Promise.all([
     api.horario(estado.laboratorio, estado.fecha),
     api.asistentes(estado.fecha),
+    api.sinCubrir(estado.laboratorio, estado.fecha),
+    api.ofertas(estado.laboratorio),
+    api.reporteUso(estado.laboratorio, estado.fecha),
   ]);
   const lunes = aFecha(horario.lunes);
   const laboratorio = propios.find((l) => l.id === estado.laboratorio);
@@ -31,22 +34,29 @@ export async function mostrar(contenedor, { yo, refrescarAvisos }) {
         })
       : null;
 
+  const esSoporte = yo.rol === "COORDINADOR_SOPORTE";
+
   contenedor.replaceChildren(
     encabezado(`Horario · ${laboratorio.nombre}`, `${laboratorio.campus} · semana ${horario.semana}`,
       navegacionSemana({ lunes, hoy, alCambiar: (fecha) => { estado.fecha = fecha; recargar(); } }, selectorLab)),
     el("div", { clase: "columnas" },
       tarjeta({ etiqueta: "Turnos de la semana" }, vistaSemana(lunes, horario.turnos, hoy)),
-      tarjeta({ etiquetadaPor: "titulo-asignar" },
-        formularioAsignar(lunes, hoy, asistentes, async (datos) => {
-          const r = await api.asignarTurno({ ...datos, laboratorio_id: estado.laboratorio });
-          if (r.requiere_aceptacion) {
-            avisar("Turno enviado al asistente", "Quedó pendiente hasta que lo acepte, porque está fuera de su disponibilidad.");
-          } else {
-            avisar("Turno asignado", "El turno quedó confirmado en el horario.");
-          }
-          await refrescarAvisos();
-          await recargar();
-        }))),
+      el("div", { clase: "formulario" },
+        tarjeta({ etiquetadaPor: "titulo-asignar" },
+          formularioAsignar(lunes, hoy, asistentes, async (datos) => {
+            const r = await api.asignarTurno({ ...datos, laboratorio_id: estado.laboratorio });
+            if (r.requiere_aceptacion) {
+              avisar("Turno enviado al asistente", "Quedó pendiente hasta que lo acepte, porque está fuera de su disponibilidad.");
+            } else {
+              avisar("Turno asignado", "El turno quedó confirmado en el horario.");
+            }
+            await refrescarAvisos();
+            await recargar();
+          })),
+        panelCambiosPendientes(ofertas, recargar, refrescarAvisos),
+        panelSinCubrir(sinCubrir),
+        panelReporteUso(reporte),
+        esSoporte ? panelAsistentes(asistentes, recargar, refrescarAvisos) : null)),
   );
 }
 
@@ -60,7 +70,7 @@ function vistaSemana(lunes, turnos, hoy) {
         el("div", { clase: "dia__titulo" }, `${nombre} ${fecha.getDate()}`),
         del_dia.length
           ? del_dia.map((t) =>
-              el("div", { clase: `turno ${t.estado === "PENDIENTE_ACEPTACION" ? "turno--pendiente" : ""} ${t.estado === "RECHAZADO" ? "turno--rechazado" : ""}` },
+              el("div", { clase: `turno ${t.estado === "PENDIENTE_ACEPTACION" || t.estado === "SIN_ASIGNAR" ? "turno--pendiente" : ""} ${t.estado === "RECHAZADO" ? "turno--rechazado" : ""}` },
                 el("strong", {}, `${hora(t.inicio)}–${hora(t.fin)}`),
                 t.asistente_nombre, " ",
                 t.estado !== "CONFIRMADO" ? insigniaEstado(t.estado) : null))
@@ -146,4 +156,82 @@ function formularioAsignar(lunes, hoy, asistentes, alEnviar) {
     el("div", { clase: "acciones" }, boton),
     el("p", { clase: "ayuda" }, "El sistema revisa traslapes en todos los laboratorios y campus, el tope semanal y que el laboratorio no tenga ya un responsable a esa hora."),
   );
+}
+
+function panelAsistentes(asistentes, recargar, refrescarAvisos) {
+  const activos = asistentes.filter((a) => a.activo);
+  return tarjeta({ titulo: "Administrar asistentes" },
+    lista(activos, (a) => {
+      const tope = el("input", {
+        type: "number", clase: "campo", min: "1", max: "168", step: "0.5",
+        value: String(a.tope_horas), style: "width:5.5rem", "aria-label": `Tope de ${a.nombre}`,
+      });
+      return el("li", { clase: "lista__item" },
+        el("span", {}, el("strong", {}, a.nombre), el("br"), `Cat. ${a.categoria} · Tope ${horas(a.tope_horas)}`),
+        el("span", { clase: "acciones" },
+          tope,
+          botonAccion("Guardar tope", async () => {
+            await api.corregirTope(a.id, tope.value);
+            avisar("Tope actualizado", `${a.nombre}: ${horas(tope.value)} por semana.`);
+            await recargar();
+          }),
+          botonAccion("Dar de baja", async () => {
+            const ok = await confirmar(
+              `¿Dar de baja a ${a.nombre}?`,
+              "Sus turnos futuros quedarán sin asignar y se avisará a los coordinadores.",
+              "Dar de baja",
+            );
+            if (!ok) return;
+            const r = await api.darDeBaja(a.id);
+            avisar("Asistente dado de baja", `Quedaron ${r.turnos_liberados} turnos futuros sin asignar.`);
+            await refrescarAvisos();
+            await recargar();
+          }, { clase: "boton boton--peligro" })));
+    }, "No hay asistentes activos."));
+}
+
+function panelCambiosPendientes(ofertas, recargar, refrescarAvisos) {
+  const tomadas = ofertas.filter((o) => o.estado === "TOMADA");
+  return tarjeta({ titulo: `Cambios por aprobar (${tomadas.length})` },
+    lista(tomadas, (o) =>
+      el("li", { clase: "lista__item" },
+        el("span", {},
+          el("strong", {}, `${fechaCorta(o.inicio_turno)} · ${hora(o.inicio_turno)}`), el("br"),
+          `${o.ofrecido_por_nombre} → ${o.candidato_nombre}`),
+        el("span", { clase: "acciones" },
+          botonAccion("Aprobar", async () => {
+            await api.resolverCambio(o.id, true);
+            avisar("Cambio aprobado", `Nuevo responsable: ${o.candidato_nombre}.`);
+            await refrescarAvisos();
+            await recargar();
+          }, { clase: "boton boton--primario" }),
+          botonAccion("Rechazar", async () => {
+            await api.resolverCambio(o.id, false);
+            avisar("Cambio rechazado", "El turno permanece con su titular.");
+            await refrescarAvisos();
+            await recargar();
+          }, { clase: "boton boton--peligro" }))),
+    "No hay cambios pendientes."));
+}
+
+function panelSinCubrir(turnos) {
+  return tarjeta({ titulo: `Turnos sin cubrir (${turnos.length})` },
+    lista(turnos, (t) =>
+      el("li", { clase: "lista__item" },
+        el("span", {},
+          el("strong", {}, `${fechaCorta(t.inicio)} · ${hora(t.inicio)}–${hora(t.fin)}`), el("br"),
+          t.asistente_nombre),
+        insigniaEstado(t.estado)),
+    "Todos los turnos de esta semana están cubiertos."));
+}
+
+function panelReporteUso(reporte) {
+  return tarjeta({ titulo: "Uso de máquinas (semana)" },
+    el("p", { clase: "ayuda" },
+      `En servicio: ${reporte.en_servicio} · Fuera de servicio: ${reporte.fuera_de_servicio}.`),
+    lista(reporte.maquinas, (m) =>
+      el("li", { clase: "lista__item" },
+        el("span", {}, el("strong", {}, m.codigo), " · ", m.en_servicio ? "En servicio" : "Fuera de servicio"),
+        el("span", { clase: "ayuda" }, `Res: ${horas(m.horas_reservadas)} · Uso: ${horas(m.horas_usadas)}`)),
+    "Sin máquinas."));
 }

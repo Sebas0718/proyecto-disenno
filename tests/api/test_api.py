@@ -15,6 +15,7 @@ from tests.dobles import Escenario, asistente, dia, en, tarifario
 def cliente(tmp_path) -> TestClient:
     esc = Escenario()
     esc.con_asistente(asistente("A1", tope=10))
+    esc.con_asistente(asistente("E2", tope=10))
     esc.con_turno(en(dia(0), 8, 12), asistente_id="A1")
     esc.con_tarifario(tarifario())
     contenedor = construir_contenedor(esc.fabrica, esc.reloj, tmp_path, esc.directorio)
@@ -119,3 +120,131 @@ def test_un_coordinador_de_laboratorio_no_ve_el_horario_de_otro(cliente):
         "/api/laboratorios/LAB-2/horario", params={"fecha": dia(0).isoformat()}, headers=como("CL1")
     )
     assert respuesta.status_code == 403
+
+
+def test_soporte_corrige_tope_y_da_de_baja_asistente(cliente):
+    tope = cliente.patch("/api/asistentes/A1/tope", json={"nuevo_tope": 14}, headers=como("SOP"))
+    assert tope.status_code == 200
+    assert tope.json()["tope_horas"] == 14.0
+
+    baja = cliente.post("/api/asistentes/A1/baja", headers=como("SOP"))
+    assert baja.status_code == 200
+    assert baja.json()["estado"] == "DADO_DE_BAJA"
+
+
+def test_asistente_renuncia_via_api(cliente):
+    respuesta = cliente.post("/api/asistentes/A1/renuncia", headers=como("A1"))
+    assert respuesta.status_code == 200
+    assert respuesta.json()["estado"] == "RENUNCIO"
+
+
+def test_soporte_configura_y_consulta_tarifarios(cliente):
+    creado = cliente.post(
+        "/api/tarifarios",
+        json={
+            "vigente_desde": "2025-01-01",
+            "vigente_hasta": "2025-12-31",
+            "tarifa_a": "3000.00",
+            "tarifa_b": "2500.00",
+            "porcentaje_recargo": "50.00",
+        },
+        headers=como("SOP"),
+    )
+    assert creado.status_code == 201
+    lista = cliente.get("/api/tarifarios", headers=como("SOP"))
+    assert lista.status_code == 200
+    assert any(t["vigente_desde"] == "2025-01-01" for t in lista.json())
+
+
+def test_flujo_reclutamiento_via_api(cliente):
+    conv = cliente.post(
+        "/api/convocatorias",
+        json={"semestre": "2027-I", "fecha_cierre": "2027-02-01"},
+        headers=como("SOP"),
+    )
+    assert conv.status_code == 201
+    conv_id = conv.json()["id"]
+
+    post = cliente.post(
+        f"/api/convocatorias/{conv_id}/postulaciones",
+        json={
+            "laboratorios_ids": ["LAB-1"],
+            "bloques": [{"dia": 0, "hora_inicio": "08:00", "hora_fin": "12:00"}],
+        },
+        headers=como("E1"),
+    )
+    assert post.status_code == 201
+    post_id = post.json()["id"]
+
+    ent = cliente.post(
+        f"/api/postulaciones/{post_id}/entrevista",
+        json={"resultado": "Aprobada"},
+        headers=como("SOP"),
+    )
+    assert ent.status_code == 200
+    assert ent.json()["estado"] == "ENTREVISTADA"
+
+    res = cliente.post(
+        f"/api/postulaciones/{post_id}/resolucion",
+        json={"admitir": True, "categoria": "A", "tope_horas_semanales": 12},
+        headers=como("SOP"),
+    )
+    assert res.status_code == 200
+    assert res.json()["estado"] == "ADMITIDA"
+
+
+def test_oferta_y_cambio_de_turno_via_api(cliente):
+    turno = cliente.post(
+        "/api/turnos",
+        json={
+            "laboratorio_id": "LAB-1",
+            "asistente_id": "A1",
+            "dia": dia(0).isoformat(),
+            "hora_inicio": "15:00",
+            "hora_fin": "17:00",
+        },
+        headers=como("CL1"),
+    )
+    assert turno.status_code == 201
+    turno_id = turno.json()["turno_id"]
+
+    oferta = cliente.post(f"/api/turnos/{turno_id}/oferta", headers=como("A1"))
+    assert oferta.status_code == 201
+    oferta_id = oferta.json()["id"]
+
+    tomada = cliente.post(f"/api/ofertas/{oferta_id}/tomar", headers=como("E2"))
+    assert tomada.status_code == 200
+    assert tomada.json()["estado"] == "TOMADA"
+
+    aprobada = cliente.post(
+        f"/api/ofertas/{oferta_id}/resolucion",
+        json={"aprobar": True},
+        headers=como("CL1"),
+    )
+    assert aprobada.status_code == 200
+    assert aprobada.json()["estado"] == "APROBADA"
+
+    sin_cubrir = cliente.get(
+        "/api/laboratorios/LAB-1/sin-cubrir",
+        params={"fecha": dia(0).isoformat()},
+        headers=como("CL1"),
+    )
+    assert sin_cubrir.status_code == 200
+
+
+def test_maquina_fuera_de_servicio_y_reporte_uso_via_api(cliente):
+    estado = cliente.patch(
+        "/api/maquinas/M-LAB-1-1/estado",
+        json={"en_servicio": False},
+        headers=como("A1"),
+    )
+    assert estado.status_code == 200
+    assert estado.json()["estado"] == "FUERA_DE_SERVICIO"
+
+    reporte = cliente.get(
+        "/api/laboratorios/LAB-1/reporte-uso",
+        params={"fecha": dia(0).isoformat()},
+        headers=como("SOP"),
+    )
+    assert reporte.status_code == 200
+    assert reporte.json()["fuera_de_servicio"] >= 1

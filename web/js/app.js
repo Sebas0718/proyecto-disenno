@@ -3,6 +3,7 @@ import { api, usarUsuario } from "./api.js";
 import { avisarError, el, icono } from "./dom.js";
 import * as cierre from "./vistas/cierre.js";
 import * as horario from "./vistas/horario.js";
+import * as reclutamiento from "./vistas/reclutamiento.js";
 import * as reservas from "./vistas/reservas.js";
 import * as turnos from "./vistas/turnos.js";
 
@@ -14,13 +15,17 @@ function seccionesPara(yo) {
   if (yo.rol === "COORDINADOR_SOPORTE") {
     return [
       { id: "horario", titulo: "Horario de laboratorios", icono: "calendar-days", vista: horario },
+      { id: "reclutamiento", titulo: "Reclutamiento", icono: "calendar-check", vista: reclutamiento },
       { id: "cierre", titulo: "Cierre de mes", icono: "receipt", vista: cierre },
     ];
   }
   if (yo.rol === "COORDINADOR_LABORATORIO") {
     return [{ id: "horario", titulo: "Horario de mi laboratorio", icono: "calendar-days", vista: horario }];
   }
-  const secciones = [{ id: "reservas", titulo: "Reservar máquina", icono: "monitor", vista: reservas }];
+  const secciones = [
+    { id: "reservas", titulo: "Reservar máquina", icono: "monitor", vista: reservas },
+    { id: "reclutamiento", titulo: "Postularse", icono: "calendar-check", vista: reclutamiento },
+  ];
   if (yo.es_asistente) secciones.unshift({ id: "turnos", titulo: "Mis turnos", icono: "calendar-check", vista: turnos });
   return secciones;
 }
