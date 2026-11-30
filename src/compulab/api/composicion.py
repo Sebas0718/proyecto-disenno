@@ -20,6 +20,7 @@ from pathlib import Path
 from compulab.aplicacion.casos_uso.abrir_convocatoria import AbrirConvocatoria
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurno
 from compulab.aplicacion.casos_uso.baja_asistente import BajaAsistente
+from compulab.aplicacion.casos_uso.cambiar_estado_maquina import CambiarEstadoMaquina
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMes
 from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifario
 from compulab.aplicacion.casos_uso.corregir_tope import CorregirTope
@@ -81,6 +82,7 @@ class Contenedor:
     marcar_entrada: MarcarEntrada
     marcar_salida: MarcarSalida
     cerrar_no_cubiertos: CerrarTurnosNoCubiertos
+    cambiar_estado_maquina: CambiarEstadoMaquina
 
 
 def construir_contenedor(
@@ -118,6 +120,7 @@ def construir_contenedor(
         marcar_entrada=MarcarEntrada(fabrica_uow, directorio, reloj),
         marcar_salida=MarcarSalida(fabrica_uow, directorio, reloj),
         cerrar_no_cubiertos=CerrarTurnosNoCubiertos(fabrica_uow, directorio, reloj, notificador),
+        cambiar_estado_maquina=CambiarEstadoMaquina(fabrica_uow, directorio, reloj, notificador),
     )
 
 

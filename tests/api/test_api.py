@@ -207,3 +207,21 @@ def test_oferta_y_cambio_de_turno_via_api(cliente):
         headers=como("CL1"),
     )
     assert sin_cubrir.status_code == 200
+
+
+def test_maquina_fuera_de_servicio_y_reporte_uso_via_api(cliente):
+    estado = cliente.patch(
+        "/api/maquinas/M-LAB-1-1/estado",
+        json={"en_servicio": False},
+        headers=como("A1"),
+    )
+    assert estado.status_code == 200
+    assert estado.json()["estado"] == "FUERA_DE_SERVICIO"
+
+    reporte = cliente.get(
+        "/api/laboratorios/LAB-1/reporte-uso",
+        params={"fecha": dia(0).isoformat()},
+        headers=como("SOP"),
+    )
+    assert reporte.status_code == 200
+    assert reporte.json()["fuera_de_servicio"] >= 1

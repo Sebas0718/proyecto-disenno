@@ -92,6 +92,9 @@ class _RepositorioMaquinas:
     def agregar(self, maquina: Maquina) -> None:
         self._a.maquinas[maquina.id] = maquina
 
+    def actualizar(self, maquina: Maquina) -> None:
+        self._a.maquinas[maquina.id] = maquina
+
 
 class _RepositorioAsistentes:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:
@@ -234,6 +237,17 @@ class _RepositorioReservas:
             if r.maquina_id in maquinas_lab
             and r.estado is EstadoReserva.ACTIVA
             and _tocan(r.intervalo, periodo)
+        ]
+
+    def activas_futuras_de_maquina(
+        self, maquina_id: str, ahora: datetime
+    ) -> list[Reserva]:
+        return [
+            r
+            for r in self._a.reservas.values()
+            if r.maquina_id == maquina_id
+            and r.estado is EstadoReserva.ACTIVA
+            and r.intervalo.fin > ahora
         ]
 
 

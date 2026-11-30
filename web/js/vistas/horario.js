@@ -15,11 +15,12 @@ export async function mostrar(contenedor, { yo, refrescarAvisos }) {
   const propios = yo.rol === "COORDINADOR_SOPORTE" ? laboratorios : laboratorios.filter((l) => l.id === yo.laboratorio_id);
   if (!propios.some((l) => l.id === estado.laboratorio)) estado.laboratorio = propios[0].id;
 
-  const [horario, asistentes, sinCubrir, ofertas] = await Promise.all([
+  const [horario, asistentes, sinCubrir, ofertas, reporte] = await Promise.all([
     api.horario(estado.laboratorio, estado.fecha),
     api.asistentes(estado.fecha),
     api.sinCubrir(estado.laboratorio, estado.fecha),
     api.ofertas(estado.laboratorio),
+    api.reporteUso(estado.laboratorio, estado.fecha),
   ]);
   const lunes = aFecha(horario.lunes);
   const laboratorio = propios.find((l) => l.id === estado.laboratorio);
@@ -54,6 +55,7 @@ export async function mostrar(contenedor, { yo, refrescarAvisos }) {
           })),
         panelCambiosPendientes(ofertas, recargar, refrescarAvisos),
         panelSinCubrir(sinCubrir),
+        panelReporteUso(reporte),
         esSoporte ? panelAsistentes(asistentes, recargar, refrescarAvisos) : null)),
   );
 }
@@ -221,4 +223,15 @@ function panelSinCubrir(turnos) {
           t.asistente_nombre),
         insigniaEstado(t.estado)),
     "Todos los turnos de esta semana están cubiertos."));
+}
+
+function panelReporteUso(reporte) {
+  return tarjeta({ titulo: "Uso de máquinas (semana)" },
+    el("p", { clase: "ayuda" },
+      `En servicio: ${reporte.en_servicio} · Fuera de servicio: ${reporte.fuera_de_servicio}.`),
+    lista(reporte.maquinas, (m) =>
+      el("li", { clase: "lista__item" },
+        el("span", {}, el("strong", {}, m.codigo), " · ", m.en_servicio ? "En servicio" : "Fuera de servicio"),
+        el("span", { clase: "ayuda" }, `Res: ${horas(m.horas_reservadas)} · Uso: ${horas(m.horas_usadas)}`)),
+    "Sin máquinas."));
 }

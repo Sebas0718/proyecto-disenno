@@ -21,9 +21,12 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 | RF-23 Cerrar el mes | CU-19 · CO-03 PC1 a PC5 | `CerrarMes`, `LiquidadorMensual`, `RecargoNocturnoOFinDeSemana`, `CatalogoDeTarifas` | `A/test_cerrar_mes.py::test_pc1_*` a `test_pc5_*` (9 pruebas) |
 | RF-24 Archivo Becas | CU-19 PC7 | `ExportadorPlanilla`, `ExportadorCsvBecas`, `contenido_csv` | `test_pc7_*`; `tests/api/test_api.py::test_cerrar_mes_y_descargar_el_csv` |
 | RF-25 Mes inmutable | CU-19 PC6, ext. 3b | `CierreMensual` (sin métodos que lo modifiquen), PK `(anio, mes)`, trigger | `test_pc6_*`, `test_ext_3b_*`; `I/…::test_cerrar_mes_y_el_cierre_es_inmutable_en_la_base` |
-| RF-26 Tarifas cambiantes | CU-20 (diseño), usado en CU-19 | `Tarifario`, `CatalogoDeTarifas.vigente_en` | `test_pc5_si_el_tarifario_cambia_a_mitad_de_mes_*`, `test_ext_5b_*`; `D/test_pagos.py::TestTarifario` |
+| RF-26 Tarifas cambiantes | CU-20 | `Tarifario`, `CatalogoDeTarifas`, `ConfigurarTarifario` | `test_tarifarios.py`; `test_soporte_configura_y_consulta_tarifarios` |
 | RF-27 Identificarse | CU-21 | `DirectorioInstitucional`, `identificar()` | `test_precondicion_solicitante_desconocido_en_el_directorio`; `test_sin_identificarse_responde_401` |
-| RF-01 a RF-06, RF-13 a RF-17, RF-20 a RF-22 | CU-01 a CU-06, CU-09 a CU-14, CU-17, CU-18 | Diseñados (sección 2.6, diagramas de estado 9.5 a 9.7) | No implementados (fuera del mínimo exigido) |
+| RF-01 a RF-04 Reclutamiento | CU-01 a CU-04 | `Convocatoria`, `Postulacion`, `AbrirConvocatoria`, `Postularse`, `RegistrarEntrevista`, `ResolverPostulacion` | `D/test_reclutamiento.py`; `A/test_reclutamiento.py`; `test_flujo_reclutamiento_via_api` |
+| RF-05, RF-06 Tope y bajas | CU-05, CU-06 | `CorregirTope`, `BajaAsistente`, `Turno.marcar_sin_asignar` | `A/test_baja_y_tope.py`; `test_soporte_corrige_tope_y_da_de_baja_asistente` |
+| RF-13 a RF-17 Cambios y asistencia | CU-09 a CU-14 | `OfertaDeTurno`, `OfrecerTurno`, `TomarOferta`, `RetirarOferta`, `VencerOfertas`, `ResolverCambioTurno`, `MarcarEntrada`, `MarcarSalida`, `CerrarTurnosNoCubiertos`, `Consultas.turnos_sin_cubrir` | `D/test_cambios_y_asistencia.py`; `A/test_cambios_y_asistencia.py`; `test_oferta_y_cambio_de_turno_via_api` |
+| RF-20 a RF-22 Máquinas y reporte | CU-17, CU-18 | `Maquina.marcar_fuera_de_servicio`, `CambiarEstadoMaquina`, `Consultas.reporte_uso_maquinas` | `A/test_maquinas_y_reportes.py`; `test_maquina_fuera_de_servicio_y_reporte_uso_via_api` |
 
 ## 11.2 Contratos → pruebas (verificación del requisito "una por poscondición y por extensión")
 

@@ -78,4 +78,6 @@ export const api = {
   resolverCambio: (ofertaId, aprobar) => pedir("POST", `/ofertas/${ofertaId}/resolucion`, { aprobar }),
   marcarEntrada: (turnoId) => pedir("POST", `/turnos/${turnoId}/entrada`),
   marcarSalida: (turnoId) => pedir("POST", `/turnos/${turnoId}/salida`),
+  cambiarEstadoMaquina: (maquinaId, en_servicio) => pedir("PATCH", `/maquinas/${maquinaId}/estado`, { en_servicio }),
+  reporteUso: (lab, fecha) => pedir("GET", `/laboratorios/${lab}/reporte-uso?fecha=${fecha}`),
 };

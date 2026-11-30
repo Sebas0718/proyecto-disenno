@@ -136,6 +136,12 @@ class RepositorioMaquinasPostgres(_Base):
             (maquina.id, maquina.laboratorio_id, maquina.codigo, maquina.estado.value),
         )
 
+    def actualizar(self, maquina: Maquina) -> None:
+        self._c.execute(
+            "UPDATE maquina SET estado = %s WHERE id = %s",
+            (maquina.estado.value, maquina.id),
+        )
+
 
 # --- Asistentes ----------------------------------------------------------------------
 
@@ -373,6 +379,16 @@ class RepositorioReservasPostgres(_Base):
             " WHERE m.laboratorio_id = %s AND r.estado = 'ACTIVA'"
             " AND r.inicio < %s AND r.fin > %s",
             (laboratorio_id, periodo.fin, periodo.inicio),
+        )
+        return [_reserva(f) for f in filas]
+
+    def activas_futuras_de_maquina(
+        self, maquina_id: str, ahora: datetime
+    ) -> list[Reserva]:
+        filas = self._todos(
+            "SELECT * FROM reserva WHERE maquina_id = %s AND estado = 'ACTIVA'"
+            " AND fin > %s",
+            (maquina_id, ahora),
         )
         return [_reserva(f) for f in filas]
 

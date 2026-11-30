@@ -78,6 +78,8 @@ class RepositorioMaquinas(Protocol):
 
     def agregar(self, maquina: Maquina) -> None: ...
 
+    def actualizar(self, maquina: Maquina) -> None: ...
+
 
 class RepositorioAsistentes(Protocol):
     def obtener(self, asistente_id: str, *, bloquear: bool = False) -> Asistente | None:
@@ -134,6 +136,10 @@ class RepositorioReservas(Protocol):
 
     def activas_en_laboratorio(
         self, laboratorio_id: str, periodo: IntervaloTiempo
+    ) -> list[Reserva]: ...
+
+    def activas_futuras_de_maquina(
+        self, maquina_id: str, ahora: datetime
     ) -> list[Reserva]: ...
 
 

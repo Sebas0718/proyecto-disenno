@@ -26,7 +26,23 @@ from compulab.dominio.pagos.tarifario import Tarifario
 from compulab.dominio.reclutamiento.convocatoria import Convocatoria
 from compulab.dominio.reclutamiento.postulacion import Postulacion
 from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
-from compulab.dominio.reservas.reserva import Reserva
+from compulab.dominio.reservas.reserva import EstadoReserva, Reserva
+
+
+@dataclass(frozen=True, slots=True)
+class UsoMaquina:
+    maquina: Maquina
+    minutos_reservados: int
+    minutos_usados: int
+
+
+@dataclass(frozen=True, slots=True)
+class ReporteUsoLaboratorio:
+    laboratorio: Laboratorio
+    semana: SemanaISO
+    en_servicio: int
+    fuera_de_servicio: int
+    maquinas: tuple[UsoMaquina, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,4 +192,34 @@ class Consultas:
         return sorted(
             (t for t in turnos if t.estado in (EstadoTurno.SIN_ASIGNAR, EstadoTurno.NO_CUBIERTO)),
             key=lambda t: t.intervalo.inicio,
+        )
+
+    def reporte_uso_maquinas(
+        self, solicitante: Usuario, laboratorio_id: str, semana: SemanaISO
+    ) -> ReporteUsoLaboratorio:
+        """CU-18: reporte por laboratorio y semana de máquinas fuera de servicio y uso."""
+        if not solicitante.puede_administrar_horario(laboratorio_id):
+            raise NoAutorizado("Solo los coordinadores consultan el reporte de uso.")
+        with self._fabrica_uow() as uow:
+            lab = existente(
+                uow.laboratorios.obtener(laboratorio_id), f"el laboratorio {laboratorio_id}"
+            )
+            maquinas = sorted(uow.maquinas.del_laboratorio(laboratorio_id), key=_por_codigo)
+            detalle: list[UsoMaquina] = []
+            for m in maquinas:
+                reservas = uow.reservas.de_maquina_en(m.id, semana.intervalo)
+                reservados = sum(
+                    r.intervalo.minutos for r in reservas if r.cuenta_para_el_limite_semanal
+                )
+                usados = sum(
+                    r.intervalo.minutos for r in reservas if r.estado is EstadoReserva.EN_USO
+                )
+                detalle.append(UsoMaquina(m, reservados, usados))
+        en_servicio = sum(1 for m in maquinas if m.en_servicio)
+        return ReporteUsoLaboratorio(
+            laboratorio=lab,
+            semana=semana,
+            en_servicio=en_servicio,
+            fuera_de_servicio=len(maquinas) - en_servicio,
+            maquinas=tuple(detalle),
         )

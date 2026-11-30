@@ -29,6 +29,7 @@ from compulab.api.esquemas import (
     CerrarMesEntrada,
     ConfigurarTarifarioEntrada,
     CorregirTopeEntrada,
+    EstadoMaquinaEntrada,
     PostularseEntrada,
     RegistrarEntrevistaEntrada,
     ReservarMaquinaEntrada,
@@ -41,6 +42,7 @@ from compulab.api.esquemas import (
     ocupacion_json,
     oferta_json,
     postulacion_json,
+    reporte_uso_json,
     reserva_json,
     tarifario_json,
     turno_json,
@@ -49,6 +51,7 @@ from compulab.api.esquemas import (
 from compulab.aplicacion.casos_uso.abrir_convocatoria import AbrirConvocatoriaComando
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurnoComando
 from compulab.aplicacion.casos_uso.baja_asistente import BajaAsistenteComando
+from compulab.aplicacion.casos_uso.cambiar_estado_maquina import CambiarEstadoMaquinaComando
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMesComando
 from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifarioComando
 from compulab.aplicacion.casos_uso.corregir_tope import CorregirTopeComando
@@ -427,6 +430,27 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
             "asistencia_id": asistencia.id,
             "minutos_trabajados": asistencia.minutos_trabajados,
         }
+
+    # --- Máquinas y reporte de uso (CU-17 y CU-18) --------------------------------
+    @app.patch("/api/maquinas/{maquina_id}/estado")
+    def cambiar_estado_maquina(
+        maquina_id: str, entrada: EstadoMaquinaEntrada, usuario: Solicitante
+    ) -> dict[str, Any]:
+        res = contenedor.cambiar_estado_maquina.ejecutar(
+            CambiarEstadoMaquinaComando(usuario.id, maquina_id, entrada.en_servicio)
+        )
+        return {
+            "estado": res.estado.value,
+            "reservas_canceladas": res.reservas_canceladas,
+        }
+
+    @app.get("/api/laboratorios/{laboratorio_id}/reporte-uso")
+    def reporte_uso(
+        laboratorio_id: str, fecha: date, usuario: Solicitante
+    ) -> dict[str, Any]:
+        return reporte_uso_json(
+            consultas.reporte_uso_maquinas(usuario, laboratorio_id, SemanaISO.de(fecha))
+        )
 
     if CARPETA_WEB.is_dir():
         app.mount("/", StaticFiles(directory=CARPETA_WEB, html=True), name="web")

@@ -13,7 +13,11 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from compulab.aplicacion.consultas import CargaSemanal, OcupacionDelDia
+from compulab.aplicacion.consultas import (
+    CargaSemanal,
+    OcupacionDelDia,
+    ReporteUsoLaboratorio,
+)
 from compulab.dominio.comun.tiempo import IntervaloTiempo
 from compulab.dominio.comun.usuario import Usuario
 from compulab.dominio.horario.asistente import Categoria
@@ -91,6 +95,10 @@ class ResolverPostulacionEntrada(BaseModel):
 
 class ResolverCambioEntrada(BaseModel):
     aprobar: bool
+
+
+class EstadoMaquinaEntrada(BaseModel):
+    en_servicio: bool
 
 
 # --- Salida ------------------------------------------------------------------------
@@ -265,4 +273,29 @@ def oferta_json(o: OfertaDeTurno, nombres: dict[str, str] | None = None) -> dict
         "estado": o.estado.value,
         "candidato_id": o.candidato_id,
         "candidato_nombre": nombres.get(o.candidato_id, o.candidato_id) if o.candidato_id else None,
+    }
+
+
+def reporte_uso_json(r: ReporteUsoLaboratorio) -> dict[str, Any]:
+    return {
+        "laboratorio": {
+            "id": r.laboratorio.id,
+            "nombre": r.laboratorio.nombre,
+            "campus": r.laboratorio.campus,
+        },
+        "semana": str(r.semana),
+        "lunes": r.semana.lunes.isoformat(),
+        "en_servicio": r.en_servicio,
+        "fuera_de_servicio": r.fuera_de_servicio,
+        "maquinas": [
+            {
+                "id": um.maquina.id,
+                "codigo": um.maquina.codigo,
+                "estado": um.maquina.estado.value,
+                "en_servicio": um.maquina.en_servicio,
+                "horas_reservadas": um.minutos_reservados / 60,
+                "horas_usadas": um.minutos_usados / 60,
+            }
+            for um in r.maquinas
+        ],
     }
