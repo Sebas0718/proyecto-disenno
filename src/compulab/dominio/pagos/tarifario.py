@@ -9,7 +9,7 @@ código: cambiarlos es registrar un tarifario nuevo, sin desplegar (ADR-0006).
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from compulab.dominio.comun.dinero import Dinero
@@ -85,6 +85,14 @@ class Tarifario:
         fin_otro = otro._hasta or date.max
         return self._desde <= fin_otro and otro._desde <= fin_propio
 
+    def cerrar_vigencia(self, ultimo_dia: date) -> None:
+        """Le pone fin a una vigencia abierta. Es lo único que cambia de un tarifario."""
+        if self._hasta is not None:
+            raise DatoInvalido(f"La vigencia del tarifario {self._id} ya tiene fin.")
+        if ultimo_dia < self._desde:
+            raise DatoInvalido("La vigencia del tarifario terminaría antes de empezar.")
+        self._hasta = ultimo_dia
+
 
 class CatalogoDeTarifas:
     """Todos los tarifarios. Invariante: sus vigencias no se traslapan.
@@ -100,6 +108,33 @@ class CatalogoDeTarifas:
                     f"Los tarifarios {anterior.id} y {siguiente.id} tienen vigencias traslapadas."
                 )
         self._tarifarios = tuple(lista)
+
+    def registrar(self, nuevo: Tarifario) -> Tarifario | None:
+        """Agrega un tarifario nuevo (CU-20).
+
+        Si el que está vigente no tiene fecha de fin y empezó antes, se cierra el día
+        anterior al nuevo: así cambiar las tarifas no obliga a adivinar de antemano
+        cuándo terminarán las actuales. Devuelve ese tarifario cerrado (para guardarlo)
+        o None. Si el nuevo se traslapa con cualquier otro, no cambia nada.
+        """
+        abierto = next(
+            (
+                t
+                for t in self._tarifarios
+                if t.vigente_hasta is None and t.vigente_desde < nuevo.vigente_desde
+            ),
+            None,
+        )
+        for otro in self._tarifarios:
+            if otro is not abierto and otro.se_traslapa_con(nuevo):
+                raise DatoInvalido(
+                    f"El tarifario nuevo se traslapa con {otro.id} "
+                    f"(vigente desde el {otro.vigente_desde:%d/%m/%Y})."
+                )
+        if abierto is not None:
+            abierto.cerrar_vigencia(nuevo.vigente_desde - timedelta(days=1))
+        self._tarifarios = tuple(sorted([*self._tarifarios, nuevo], key=lambda t: t.vigente_desde))
+        return abierto
 
     def vigente_en(self, fecha: date) -> Tarifario:
         for tarifario in self._tarifarios:

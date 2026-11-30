@@ -1,6 +1,6 @@
 """Pruebas de CU-20 configurar tarifas y recargo."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
@@ -10,8 +10,10 @@ from compulab.aplicacion.casos_uso.configurar_tarifario import (
     ConfigurarTarifarioComando,
 )
 from compulab.dominio.comun.dinero import Dinero
-from compulab.dominio.comun.errores import DatoInvalido, NoAutorizado
+from compulab.dominio.comun.errores import DatoInvalido, MesYaCerrado, NoAutorizado
+from compulab.dominio.comun.tiempo import Mes
 from compulab.dominio.horario.asistente import Categoria
+from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
 from tests.dobles import Escenario
 
@@ -75,3 +77,36 @@ def test_rechaza_vigencias_traslapadas(esc: Escenario):
                 porcentaje_recargo=Decimal(50),
             )
         )
+
+
+def _comando(desde: date) -> ConfigurarTarifarioComando:
+    return ConfigurarTarifarioComando(
+        solicitante_id="SOP",
+        vigente_desde=desde,
+        vigente_hasta=None,
+        tarifa_a=Decimal(2800),
+        tarifa_b=Decimal(3300),
+        porcentaje_recargo=Decimal(60),
+    )
+
+
+def test_con_un_tarifario_abierto_el_nuevo_lo_cierra_el_dia_anterior():
+    """Como en la demo y en la vida real: el vigente no tiene fecha de fin."""
+    esc = Escenario()
+    esc.almacen.tarifarios["T-ABIERTO"] = Tarifario(
+        "T-ABIERTO",
+        date(2026, 1, 1),
+        None,
+        {Categoria.A: Dinero(Decimal(2500)), Categoria.B: Dinero(Decimal(3000))},
+        Decimal(50),
+    )
+    nuevo = ConfigurarTarifario(esc.fabrica, esc.directorio).ejecutar(_comando(date(2027, 1, 1)))
+    assert esc.almacen.tarifarios["T-ABIERTO"].vigente_hasta == date(2026, 12, 31)
+    assert esc.almacen.tarifarios[nuevo.id].vigente_hasta is None
+
+
+def test_no_se_cambian_las_tarifas_de_un_mes_ya_cerrado(esc: Escenario):
+    esc.almacen.cierres[Mes(2026, 7)] = CierreMensual(Mes(2026, 7), datetime(2026, 8, 1, 8), [])
+    with pytest.raises(MesYaCerrado):
+        ConfigurarTarifario(esc.fabrica, esc.directorio).ejecutar(_comando(date(2026, 7, 15)))
+    assert len(esc.almacen.tarifarios) == 1

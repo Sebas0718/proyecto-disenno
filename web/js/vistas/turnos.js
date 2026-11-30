@@ -10,6 +10,10 @@ export async function mostrar(contenedor, contexto) {
   const ofertas = ofertasPorLab.flat();
   const pendientes = turnos.filter((t) => t.estado === "PENDIENTE_ACEPTACION");
   const proximos = turnos.filter((t) => t.estado === "CONFIRMADO");
+  // Hora del servidor (ADR-0009). La entrada y la salida solo se marcan el día del turno,
+  // y un turno que ya empezó no se puede ofrecer: no se muestran botones que fallarían.
+  const ahora = contexto.yo.ahora;
+  const esHoy = (t) => t.inicio.slice(0, 10) === ahora.slice(0, 10);
   const recargar = () => mostrar(contenedor, contexto);
 
   async function responder(turno, acepta) {
@@ -61,7 +65,8 @@ export async function mostrar(contenedor, contexto) {
       el("h2", { id: "t-proximos" }, "Próximos turnos confirmados"),
       lista(proximos, (t) =>
         fila(t, el("div", { clase: "acciones" },
-          !t.entrada_real
+          !esHoy(t) ? null
+          : !t.entrada_real
             ? botonAccion("Marcar entrada", async () => {
                 await api.marcarEntrada(t.id);
                 avisar("Entrada marcada", `${t.laboratorio_id} · ${hora(t.inicio)}–${hora(t.fin)}`);
@@ -72,7 +77,7 @@ export async function mostrar(contenedor, contexto) {
                 avisar("Salida marcada", `Asistencia registrada (${r.minutos_trabajados} min).`);
                 await recargar();
               }, { clase: "boton boton--primario" }),
-          !t.entrada_real
+          !t.entrada_real && t.inicio > ahora
             ? botonAccion("Ofrecer", async () => {
                 await api.ofrecerTurno(t.id);
                 avisar("Turno ofrecido", "Quedó publicado para otros asistentes.");

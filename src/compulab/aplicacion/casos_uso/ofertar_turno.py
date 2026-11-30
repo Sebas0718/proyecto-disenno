@@ -1,4 +1,8 @@
-"""CU-09 Ofrecer turno, CU-10 Tomar oferta y CU-12 Retirar / vencer oferta."""
+"""CU-09 Ofrecer turno, CU-10 Tomar oferta y CU-12 Retirar / vencer oferta.
+
+"La oferta queda visible para los demás asistentes del mismo laboratorio": solo la
+toma quien tiene o tuvo turnos en ese laboratorio (interpretación I-19).
+"""
 
 from __future__ import annotations
 
@@ -97,6 +101,11 @@ class TomarOferta:
             oferta = existente(
                 uow.ofertas.obtener(comando.oferta_id), f"la oferta {comando.oferta_id}"
             )
+            if not uow.turnos.trabaja_en(solicitante.id, oferta.laboratorio_id):
+                raise NoAutorizado(
+                    "La oferta es para los asistentes de ese laboratorio: usted no tiene "
+                    f"turnos en {oferta.laboratorio_id}."
+                )
             oferta.tomar(solicitante.id, ahora)
             uow.ofertas.actualizar(oferta)
             uow.confirmar()

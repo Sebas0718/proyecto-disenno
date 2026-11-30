@@ -82,7 +82,11 @@ class ReservaFutura:
 
 class LaboratorioAbierto:
     def verificar(self, solicitud: SolicitudDeReserva) -> None:
-        abiertos = [t.intervalo for t in solicitud.turnos_del_laboratorio if t.confirmado]
+        abiertos = [
+            t.intervalo
+            for t in solicitud.turnos_del_laboratorio
+            if t.abre_el_laboratorio(solicitud.ahora)
+        ]
         if not cubren(abiertos, solicitud.reserva.intervalo):
             raise LaboratorioCerrado(
                 "El laboratorio no tiene un turno de asistente que cubra toda esa franja."

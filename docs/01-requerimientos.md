@@ -112,13 +112,14 @@ El enunciado deja huecos. Estas decisiones se tomaron con el equipo y cada una t
 | I-9 | ¿Qué cuenta para las 6 h semanales? | Todas, menos las canceladas; las liberadas por ausencia sí cuentan | 0010 |
 | I-10 | ¿Qué formato acepta Becas? | CSV en UTF-8, una fila por asistente (hay que confirmarlo con Becas) | [0012](adr/0012-archivo-becas-csv.md) |
 | I-11 | ¿Zona horaria? | Hora local de Costa Rica, sin cambio de horario | [0009](adr/0009-hora-local.md) |
-| I-12 | ¿Qué turno "abre" el laboratorio para reservar? | Solo uno **confirmado**; uno pendiente no garantiza que haya asistente | 0010 |
+| I-12 | ¿Qué turno "abre" el laboratorio para reservar? | Solo uno **confirmado**; uno pendiente no garantiza que haya asistente. Tampoco uno que **se cayó** (I-17) | 0010 |
 | I-13 | Si Becas cambia el tope a mitad de mes, ¿cuál se usa al cerrar? | El tope vigente al cerrar (simplificación documentada; el historial de topes es una mejora) | 0007 |
 | I-14 | ¿Un turno o una reserva pueden cruzar la medianoche? | No: empiezan y terminan **el mismo día**, y las marcas de entrada y salida son del día del turno | 0008 |
 | I-15 | ¿Cómo sabe el sistema que el estudiante se presentó a su reserva? | El propio estudiante toca **"Ya llegué"** en el celular dentro de los 15 minutos (CU-16b) | 0010 |
 | I-16 | Si "no existen turnos sin asistente", ¿qué es un turno "sin asignar"? | Uno que **perdió** a su responsable por renuncia o baja: queda SIN_ASIGNAR (conserva quién lo tenía, para el historial) hasta que se reasigna | 0008 |
-| I-17 | ¿Cuándo "se cae" un turno, para cancelar las reservas de su franja? | Cuando pasan **15 minutos** del inicio sin marca de entrada (la misma tolerancia que tiene un estudiante para llegar a su reserva) | 0008 |
+| I-17 | ¿Cuándo "se cae" un turno, para cancelar las reservas de su franja? | Cuando pasan **15 minutos** del inicio sin marca de entrada (la misma tolerancia que tiene un estudiante para llegar a su reserva). Desde ahí el laboratorio se considera **cerrado** para reservar en esa franja, hasta que el asistente marque entrada | 0008 |
 | I-18 | ¿Quién es "el asistente de turno" que marca una máquina fuera de servicio? | El que tiene **en ese momento** un turno confirmado en el laboratorio de la máquina; los coordinadores también pueden | 0008 |
+| I-19 | ¿Quiénes son "los demás asistentes del mismo laboratorio" que ven y toman una oferta de turno? | Los que tienen o tuvieron al menos un turno (no rechazado) en ese laboratorio | 0008 |
 
 ## 1.7 Glosario
 

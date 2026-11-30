@@ -88,11 +88,11 @@ Están definidas en `src/compulab/aplicacion/puertos.py`:
 | Puerto | Operaciones | Adaptadores |
 |--------|-------------|-------------|
 | `UnidadDeTrabajo` | `__enter__`, `__exit__`, `confirmar()` y los 11 repositorios | `UnidadDeTrabajoPostgres`, `UnidadDeTrabajoEnMemoria` |
-| `RepositorioTurnos` | `siguiente_id`, `obtener`, `agregar`, `actualizar`, `del_asistente_en`, `del_laboratorio_en`, `pendientes_del_asistente`, `futuros_del_asistente`, `confirmados_terminados`, `caidos` | Postgres, memoria |
+| `RepositorioTurnos` | `siguiente_id`, `obtener`, `agregar`, `actualizar`, `del_asistente_en`, `del_laboratorio_en`, `pendientes_del_asistente`, `futuros_del_asistente`, `confirmados_terminados`, `caidos`, `trabaja_en` | Postgres, memoria |
 | `RepositorioReservas` | `siguiente_id`, `obtener`, `agregar`, `actualizar`, `de_maquina_en`, `del_estudiante_en`, `activas_del_estudiante`, `sin_presentarse`, `activas_en_laboratorio`, `activas_futuras_de_maquina` | Postgres, memoria |
 | `RepositorioAsistentes` | `obtener(id, bloquear)`, `listar`, `agregar`, `actualizar` | Postgres (`FOR UPDATE`), memoria |
 | `RepositorioConvocatorias`, `RepositorioPostulaciones`, `RepositorioOfertas` | Altas, cambios y lecturas (`abierta`, `de_convocatoria`, `del_estudiante`, `activas_del_laboratorio`, `por_turno`, `publicadas`) | Postgres, memoria |
-| `RepositorioAsistencias`, `RepositorioTarifarios`, `RepositorioCierres`, `RepositorioLaboratorios`, `RepositorioMaquinas` | Lecturas y altas | Postgres, memoria |
+| `RepositorioAsistencias`, `RepositorioTarifarios`, `RepositorioCierres`, `RepositorioLaboratorios`, `RepositorioMaquinas` | Lecturas y altas (`RepositorioTarifarios` también `actualizar`, para cerrar la vigencia del anterior) | Postgres, memoria |
 | `Reloj` | `ahora()` | `RelojDelSistema`, `RelojFijo` (prueba) |
 | `Notificador` | `notificar(destinatario, asunto, mensaje)` | `NotificadorDeRegistro`, `NotificadorEspia` (prueba) |
 | `DirectorioInstitucional` | `buscar(id)`, `listar()` | `DirectorioEnMemoria` |
@@ -121,8 +121,8 @@ Están definidas en `src/compulab/aplicacion/puertos.py`:
 | `GET /api/mis-postulaciones` | Postulaciones propias | Estudiantes |
 | `POST /api/postulaciones/{id}/entrevista` · `/resolucion` | CU-03 Registrar entrevista · CU-04 Resolver | Coordinador de soporte |
 | `POST /api/turnos/{id}/oferta` | CU-09 Ofrecer turno | Asistente del turno |
-| `GET /api/laboratorios/{id}/ofertas` | Ofertas activas del laboratorio | Todos |
-| `POST /api/ofertas/{id}/tomar` · `/retirar` · `/resolucion` | CU-10 Tomar · CU-12 Retirar · CU-11 Aprobar o rechazar | Asistente activo · quien ofreció · coordinador |
+| `GET /api/laboratorios/{id}/ofertas` | Ofertas activas del laboratorio | Asistentes de ese laboratorio (I-19) y sus coordinadores; a los demás, lista vacía |
+| `POST /api/ofertas/{id}/tomar` · `/retirar` · `/resolucion` | CU-10 Tomar · CU-12 Retirar · CU-11 Aprobar o rechazar | Asistente activo del laboratorio · quien ofreció · coordinador |
 | `POST /api/turnos/{id}/entrada` · `/salida` | CU-13 Marcar entrada y salida | Asistente del turno |
 | `GET /api/laboratorios/{id}/sin-cubrir?fecha=` | CU-14 Turnos sin asignar y no cubiertos | Coordinador de ese laboratorio o de soporte |
 | `PATCH /api/maquinas/{id}/estado` | CU-17 Fuera de servicio / reparada | Asistente de turno en ese laboratorio o coordinador |

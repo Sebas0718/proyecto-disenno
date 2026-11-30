@@ -146,3 +146,35 @@ def test_consulta_de_turnos_caidos_respeta_los_15_minutos(con_demo):
     with con_demo() as uow:
         assert "T-CAIDO" not in {t.id for t in uow.turnos.caidos(inicio + timedelta(minutes=14))}
         assert "T-CAIDO" in {t.id for t in uow.turnos.caidos(inicio + timedelta(minutes=15))}
+
+
+def test_la_marca_de_entrada_se_guarda_al_agregar_el_turno(con_demo):
+    with con_demo() as uow:
+        cubiertos = [
+            t for t in uow.turnos.del_laboratorio_en(
+                "LAB-1", IntervaloTiempo.en_dia(date(2026, 11, 10), time(0), time(23))
+            )
+            if t.estado is EstadoTurno.CUBIERTO
+        ]  # fmt: skip
+        assert cubiertos
+        assert all(t.entrada_real is not None for t in cubiertos)
+
+
+def test_tarifas_nuevas_cierran_el_tarifario_abierto_de_la_demo(con_demo):
+    """CU-20 en PostgreSQL: la restricción EXCLUDE acepta el cambio y el id no choca."""
+    from decimal import Decimal
+
+    from compulab.aplicacion.casos_uso.configurar_tarifario import (
+        ConfigurarTarifario,
+        ConfigurarTarifarioComando,
+    )
+
+    caso = ConfigurarTarifario(con_demo, DirectorioEnMemoria(usuarios_demo()))
+    nuevo = caso.ejecutar(
+        ConfigurarTarifarioComando(
+            "SOP-1", date(2027, 1, 1), None, Decimal(2800), Decimal(3300), Decimal(60)
+        )
+    )
+    with con_demo() as uow:
+        vigencias = {t.id: t.vigente_hasta for t in uow.tarifarios.todos()}
+    assert vigencias == {"TAR-DEMO": date(2026, 12, 31), nuevo.id: None}

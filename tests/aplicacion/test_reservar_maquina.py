@@ -197,7 +197,13 @@ def test_ext_11a_si_no_se_presenta_en_15_minutos_se_libera_y_la_maquina_queda_li
     esc.reloj.momento = inicio + timedelta(minutes=15)
     assert liberar.ejecutar() == 1
     assert esc.almacen.reservas[reserva_id].estado is EstadoReserva.LIBERADA
-    # La máquina vuelve a estar disponible para quien llegue.
+    # La máquina vuelve a estar disponible para quien llegue (el asistente sí llegó: si
+    # no hubiera marcado entrada, el turno se habría caído y el laboratorio estaría
+    # cerrado, I-17).
+    turno_de_a1 = next(
+        t for t in esc.almacen.turnos.values() if t.intervalo.contiene(en(dia(0), 9, 11))
+    )
+    turno_de_a1.registrar_entrada(turno_de_a1.intervalo.inicio)
     assert reservar(esc, inicio + timedelta(minutes=20), fin, solicitante_id="E2").reserva_id
 
 
@@ -243,3 +249,21 @@ def test_cu16b_solo_quien_reservo_registra_su_llegada(esc):
 def test_cu16b_la_reserva_no_existe(esc):
     with pytest.raises(NoEncontrado):
         llegar(esc, "R-NO-EXISTE")
+
+
+# --- I-17: si el asistente no llegó, el laboratorio no está abierto ---------------------
+
+
+def test_i17_con_el_turno_caido_no_se_reserva_ni_se_muestra_abierto(esc):
+    from compulab.aplicacion.consultas import Consultas
+
+    turno = next(t for t in esc.almacen.turnos.values() if t.intervalo.contiene(en(dia(0), 9, 10)))
+    esc.reloj.momento = turno.intervalo.inicio + timedelta(minutes=20)  # 8:20, nadie marcó
+    inicio, fin = franja(0, 10, 11)
+    with pytest.raises(LaboratorioCerrado):
+        reservar(esc, inicio, fin)
+    ocupacion = Consultas(esc.fabrica).ocupacion("LAB-1", dia(0), esc.reloj.ahora())
+    assert all(not f.se_traslapa_con(turno.intervalo) for f in ocupacion.franjas_abiertas)
+
+    turno.registrar_entrada(esc.reloj.ahora())  # llegó tarde: el laboratorio vuelve a abrir
+    assert reservar(esc, inicio, fin).reserva_id
