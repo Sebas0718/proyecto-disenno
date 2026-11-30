@@ -100,6 +100,9 @@ class _RepositorioAsistentes:
     def agregar(self, asistente: Asistente) -> None:
         self._a.asistentes[asistente.id] = asistente
 
+    def actualizar(self, asistente: Asistente) -> None:
+        self._a.asistentes[asistente.id] = asistente
+
 
 class _RepositorioTurnos:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:
@@ -146,6 +149,13 @@ class _RepositorioTurnos:
             t
             for t in self._a.turnos.values()
             if t.asistente_id == asistente_id and t.estado is EstadoTurno.PENDIENTE_ACEPTACION
+        ]
+
+    def futuros_del_asistente(self, asistente_id: str, desde: datetime) -> list[Turno]:
+        return [
+            t
+            for t in self._a.turnos.values()
+            if t.asistente_id == asistente_id and t.intervalo.inicio >= desde
         ]
 
 
@@ -216,6 +226,9 @@ class _RepositorioAsistencias:
 class _RepositorioTarifarios:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:
         self._a = almacen
+
+    def siguiente_id(self) -> str:
+        return self._a.siguiente_id("TAR")
 
     def todos(self) -> list[Tarifario]:
         return list(self._a.tarifarios.values())

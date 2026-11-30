@@ -81,6 +81,7 @@ const ESTADOS = {
   CONFIRMADO: ["Confirmado", "exito"],
   PENDIENTE_ACEPTACION: ["Pendiente de aceptación", "aviso"],
   RECHAZADO: ["Rechazado", "peligro"],
+  SIN_ASIGNAR: ["Sin asignar", "aviso"],
   ACTIVA: ["Activa", "exito"],
   EN_USO: ["En uso", "exito"],
   LIBERADA: ["Liberada por ausencia", "peligro"],

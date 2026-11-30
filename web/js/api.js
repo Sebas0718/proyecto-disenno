@@ -48,6 +48,9 @@ export const api = {
   laboratorios: () => pedir("GET", "/laboratorios"),
   horario: (lab, fecha) => pedir("GET", `/laboratorios/${lab}/horario?fecha=${fecha}`),
   asistentes: (fecha) => pedir("GET", `/asistentes?fecha=${fecha}`),
+  corregirTope: (id, nuevo_tope) => pedir("PATCH", `/asistentes/${id}/tope`, { nuevo_tope }),
+  renunciar: (id) => pedir("POST", `/asistentes/${id}/renuncia`),
+  darDeBaja: (id) => pedir("POST", `/asistentes/${id}/baja`),
   asignarTurno: (datos) => pedir("POST", "/turnos", datos),
   misTurnos: () => pedir("GET", "/mis-turnos"),
   responderTurno: (id, acepta) => pedir("POST", `/turnos/${id}/respuesta`, { acepta }),
@@ -58,4 +61,6 @@ export const api = {
   cierre: (anio, mes) => pedir("GET", `/cierres/${anio}/${mes}`),
   cerrarMes: (anio, mes) => pedir("POST", "/cierres", { anio, mes }),
   archivoBecas: (anio, mes) => pedir("GET", `/cierres/${anio}/${mes}/archivo`),
+  tarifarios: () => pedir("GET", "/tarifarios"),
+  crearTarifario: (datos) => pedir("POST", "/tarifarios", datos),
 };

@@ -61,18 +61,18 @@ CREATE TABLE turno (
     inicio          timestamp NOT NULL,
     fin             timestamp NOT NULL,
     estado          text NOT NULL
-                    CHECK (estado IN ('PENDIENTE_ACEPTACION', 'CONFIRMADO', 'RECHAZADO')),
+                    CHECK (estado IN ('PENDIENTE_ACEPTACION', 'CONFIRMADO', 'RECHAZADO', 'SIN_ASIGNAR')),
     CHECK (fin > inicio),
     CHECK (inicio::date = fin::date),
     -- Regla 1 del enunciado: un asistente no tiene dos turnos que se traslapen,
     -- en ningún laboratorio ni campus.
     CONSTRAINT turno_sin_traslape_del_asistente
         EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&)
-        WHERE (estado <> 'RECHAZADO'),
+        WHERE (estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR')),
     -- "Exactamente una persona responsable": un laboratorio no tiene dos turnos a la vez.
     CONSTRAINT turno_un_responsable_por_laboratorio
         EXCLUDE USING gist (laboratorio_id WITH =, tsrange(inicio, fin) WITH &&)
-        WHERE (estado <> 'RECHAZADO')
+        WHERE (estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR'))
 );
 
 CREATE INDEX turno_por_asistente ON turno (asistente_id, inicio);
@@ -119,6 +119,8 @@ CREATE INDEX asistencia_por_entrada ON asistencia (entrada);
 -- --------------------------------------------------------------------------
 -- Tarifas (datos con vigencia, ADR-0006)
 -- --------------------------------------------------------------------------
+CREATE SEQUENCE tarifario_numero;
+
 CREATE TABLE tarifario (
     id                  text PRIMARY KEY,
     vigente_desde       date NOT NULL,

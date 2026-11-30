@@ -8,6 +8,7 @@ texto ("40000.00") para no perder precisión convirtiéndolos a float.
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -15,8 +16,10 @@ from pydantic import BaseModel, Field
 from compulab.aplicacion.consultas import CargaSemanal, OcupacionDelDia
 from compulab.dominio.comun.tiempo import IntervaloTiempo
 from compulab.dominio.comun.usuario import Usuario
+from compulab.dominio.horario.asistente import Categoria
 from compulab.dominio.horario.turno import Turno
 from compulab.dominio.pagos.cierre import CierreMensual
+from compulab.dominio.pagos.tarifario import Tarifario
 from compulab.dominio.reservas.reserva import Reserva
 
 # --- Entrada -----------------------------------------------------------------------
@@ -43,6 +46,18 @@ class ReservarMaquinaEntrada(BaseModel):
 class CerrarMesEntrada(BaseModel):
     anio: int
     mes: int
+
+
+class CorregirTopeEntrada(BaseModel):
+    nuevo_tope: Decimal
+
+
+class ConfigurarTarifarioEntrada(BaseModel):
+    vigente_desde: date
+    vigente_hasta: date | None = None
+    tarifa_a: Decimal
+    tarifa_b: Decimal
+    porcentaje_recargo: Decimal
 
 
 # --- Salida ------------------------------------------------------------------------
@@ -152,3 +167,14 @@ def cierre_json(cierre: CierreMensual, con_detalle: bool = True) -> dict[str, An
             for li in cierre.liquidaciones
         ]
     return datos
+
+
+def tarifario_json(tarifario: Tarifario) -> dict[str, Any]:
+    return {
+        "id": tarifario.id,
+        "vigente_desde": tarifario.vigente_desde.isoformat(),
+        "vigente_hasta": tarifario.vigente_hasta.isoformat() if tarifario.vigente_hasta else None,
+        "tarifa_a": f"{tarifario.tarifa_de(Categoria.A).monto:.2f}",
+        "tarifa_b": f"{tarifario.tarifa_de(Categoria.B).monto:.2f}",
+        "porcentaje_recargo": f"{tarifario.porcentaje_recargo:.2f}",
+    }

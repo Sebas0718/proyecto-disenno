@@ -18,7 +18,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurno
+from compulab.aplicacion.casos_uso.baja_asistente import BajaAsistente
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMes
+from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifario
+from compulab.aplicacion.casos_uso.corregir_tope import CorregirTope
 from compulab.aplicacion.casos_uso.liberar_reservas import LiberarReservasNoPresentadas
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquina
 from compulab.aplicacion.casos_uso.responder_turno import ResponderTurnoPendiente
@@ -47,6 +50,9 @@ class Contenedor:
     reservar_maquina: ReservarMaquina
     liberar_reservas: LiberarReservasNoPresentadas
     cerrar_mes: CerrarMes
+    corregir_tope: CorregirTope
+    baja_asistente: BajaAsistente
+    configurar_tarifario: ConfigurarTarifario
 
 
 def construir_contenedor(
@@ -69,6 +75,9 @@ def construir_contenedor(
         cerrar_mes=CerrarMes(
             fabrica_uow, directorio, reloj, notificador, ExportadorCsvBecas(carpeta_archivos)
         ),
+        corregir_tope=CorregirTope(fabrica_uow, directorio),
+        baja_asistente=BajaAsistente(fabrica_uow, directorio, reloj, notificador),
+        configurar_tarifario=ConfigurarTarifario(fabrica_uow, directorio),
     )
 
 

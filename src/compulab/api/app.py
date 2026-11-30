@@ -26,17 +26,23 @@ from compulab.api.composicion import Contenedor, contenedor_desde_entorno
 from compulab.api.esquemas import (
     AsignarTurnoEntrada,
     CerrarMesEntrada,
+    ConfigurarTarifarioEntrada,
+    CorregirTopeEntrada,
     ReservarMaquinaEntrada,
     RespuestaTurnoEntrada,
     carga_json,
     cierre_json,
     ocupacion_json,
     reserva_json,
+    tarifario_json,
     turno_json,
     usuario_json,
 )
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurnoComando
+from compulab.aplicacion.casos_uso.baja_asistente import BajaAsistenteComando
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMesComando
+from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifarioComando
+from compulab.aplicacion.casos_uso.corregir_tope import CorregirTopeComando
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquinaComando
 from compulab.aplicacion.casos_uso.responder_turno import ResponderTurnoComando
 from compulab.dominio.comun.errores import (
@@ -152,6 +158,35 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
     def asistentes(fecha: date, usuario: Solicitante) -> list[dict[str, Any]]:
         return [carga_json(c) for c in consultas.asistentes_con_carga(usuario, SemanaISO.de(fecha))]
 
+    @app.patch("/api/asistentes/{asistente_id}/tope")
+    def corregir_tope(
+        asistente_id: str, entrada: CorregirTopeEntrada, usuario: Solicitante
+    ) -> dict[str, float]:
+        tope = contenedor.corregir_tope.ejecutar(
+            CorregirTopeComando(usuario.id, asistente_id, entrada.nuevo_tope)
+        )
+        return {"tope_horas": float(tope)}
+
+    @app.post("/api/asistentes/{asistente_id}/renuncia")
+    def renunciar(asistente_id: str, usuario: Solicitante) -> dict[str, Any]:
+        resultado = contenedor.baja_asistente.ejecutar(
+            BajaAsistenteComando(usuario.id, asistente_id, es_renuncia=True)
+        )
+        return {
+            "estado": resultado.estado.value,
+            "turnos_liberados": resultado.turnos_liberados,
+        }
+
+    @app.post("/api/asistentes/{asistente_id}/baja")
+    def dar_de_baja(asistente_id: str, usuario: Solicitante) -> dict[str, Any]:
+        resultado = contenedor.baja_asistente.ejecutar(
+            BajaAsistenteComando(usuario.id, asistente_id, es_renuncia=False)
+        )
+        return {
+            "estado": resultado.estado.value,
+            "turnos_liberados": resultado.turnos_liberados,
+        }
+
     @app.post("/api/turnos", status_code=201)
     def asignar_turno(entrada: AsignarTurnoEntrada, usuario: Solicitante) -> dict[str, Any]:
         resultado = contenedor.asignar_turno.ejecutar(
@@ -231,6 +266,26 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
                 "Content-Disposition": f'attachment; filename="{nombre_de_archivo(encontrado)}"'
             },
         )
+
+    @app.get("/api/tarifarios")
+    def tarifarios(usuario: Solicitante) -> list[dict[str, Any]]:
+        return [tarifario_json(t) for t in consultas.tarifarios(usuario)]
+
+    @app.post("/api/tarifarios", status_code=201)
+    def configurar_tarifario(
+        entrada: ConfigurarTarifarioEntrada, usuario: Solicitante
+    ) -> dict[str, Any]:
+        tarifario = contenedor.configurar_tarifario.ejecutar(
+            ConfigurarTarifarioComando(
+                usuario.id,
+                entrada.vigente_desde,
+                entrada.vigente_hasta,
+                entrada.tarifa_a,
+                entrada.tarifa_b,
+                entrada.porcentaje_recargo,
+            )
+        )
+        return tarifario_json(tarifario)
 
     if CARPETA_WEB.is_dir():
         app.mount("/", StaticFiles(directory=CARPETA_WEB, html=True), name="web")

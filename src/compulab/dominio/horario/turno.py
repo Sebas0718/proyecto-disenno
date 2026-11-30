@@ -23,6 +23,7 @@ class EstadoTurno(StrEnum):
     PENDIENTE_ACEPTACION = "PENDIENTE_ACEPTACION"
     CONFIRMADO = "CONFIRMADO"
     RECHAZADO = "RECHAZADO"
+    SIN_ASIGNAR = "SIN_ASIGNAR"
 
 
 class Turno:
@@ -75,7 +76,7 @@ class Turno:
         Los pendientes también cuentan: si no, se podrían crear dos pendientes
         que se traslapan y el asistente terminaría aceptando ambos.
         """
-        return self._estado is not EstadoTurno.RECHAZADO
+        return self._estado not in (EstadoTurno.RECHAZADO, EstadoTurno.SIN_ASIGNAR)
 
     @property
     def confirmado(self) -> bool:
@@ -87,6 +88,14 @@ class Turno:
 
     def rechazar(self) -> None:
         self._salir_de_pendiente(EstadoTurno.RECHAZADO)
+
+    def marcar_sin_asignar(self) -> None:
+        """El asistente renunció o fue dado de baja: el turno futuro queda libre."""
+        if not self.vigente:
+            raise TransicionInvalida(
+                f"El turno no puede pasar a sin asignar desde {self._estado}."
+            )
+        self._estado = EstadoTurno.SIN_ASIGNAR
 
     def _salir_de_pendiente(self, nuevo: EstadoTurno) -> None:
         if self._estado is not EstadoTurno.PENDIENTE_ACEPTACION:

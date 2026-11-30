@@ -21,6 +21,7 @@ from compulab.dominio.comun.usuario import Rol, Usuario
 from compulab.dominio.horario.asistente import Asistente
 from compulab.dominio.horario.turno import Turno
 from compulab.dominio.pagos.cierre import CierreMensual
+from compulab.dominio.pagos.tarifario import Tarifario
 from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
 from compulab.dominio.reservas.reserva import Reserva
 
@@ -129,3 +130,9 @@ class Consultas:
         _exigir_soporte(solicitante)
         with self._fabrica_uow() as uow:
             return uow.cierres.obtener(mes)
+
+    def tarifarios(self, solicitante: Usuario) -> list[Tarifario]:
+        if not solicitante.puede_configurar_tarifas():
+            raise NoAutorizado("Solo la Coordinación de Soporte consulta los tarifarios.")
+        with self._fabrica_uow() as uow:
+            return sorted(uow.tarifarios.todos(), key=lambda t: t.vigente_desde, reverse=True)

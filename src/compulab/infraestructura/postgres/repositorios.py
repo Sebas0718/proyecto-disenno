@@ -20,6 +20,7 @@ from psycopg import errors
 
 from compulab.dominio.comun.dinero import Dinero
 from compulab.dominio.comun.errores import (
+    DatoInvalido,
     ErrorDeDominio,
     LaboratorioYaCubierto,
     MaquinaOcupada,
@@ -54,6 +55,10 @@ RESTRICCIONES: dict[str, tuple[type[ErrorDeDominio], str]] = {
         "Otra persona acaba de reservar esa máquina en esa franja.",
     ),
     "cierre_mensual_pkey": (MesYaCerrado, "El mes ya fue cerrado."),
+    "tarifario_sin_vigencias_traslapadas": (
+        DatoInvalido,
+        "Las vigencias del tarifario se traslapan con otro existente.",
+    ),
 }
 
 
@@ -179,6 +184,12 @@ class RepositorioAsistentesPostgres(_Base):
                 (asistente.id, int(b.dia), b.hora_inicio, b.hora_fin),
             )
 
+    def actualizar(self, asistente: Asistente) -> None:
+        self._c.execute(
+            "UPDATE asistente SET tope_horas_semanales = %s, estado = %s WHERE id = %s",
+            (asistente.tope_horas_semanales, asistente.estado.value, asistente.id),
+        )
+
 
 # --- Turnos ----------------------------------------------------------------------------
 
@@ -244,6 +255,13 @@ class RepositorioTurnosPostgres(_Base):
         filas = self._todos(
             "SELECT * FROM turno WHERE asistente_id = %s AND estado = 'PENDIENTE_ACEPTACION'",
             (asistente_id,),
+        )
+        return [_turno(f) for f in filas]
+
+    def futuros_del_asistente(self, asistente_id: str, desde: datetime) -> list[Turno]:
+        filas = self._todos(
+            "SELECT * FROM turno WHERE asistente_id = %s AND inicio >= %s",
+            (asistente_id, desde),
         )
         return [_turno(f) for f in filas]
 
@@ -354,6 +372,11 @@ class RepositorioAsistenciasPostgres(_Base):
 
 
 class RepositorioTarifariosPostgres(_Base):
+    def siguiente_id(self) -> str:
+        fila = self._uno("SELECT 'TAR-' || nextval('tarifario_numero') AS id")
+        assert fila is not None
+        return fila["id"]
+
     def todos(self) -> list[Tarifario]:
         tarifas: dict[str, dict[Categoria, Dinero]] = defaultdict(dict)
         for f in self._todos("SELECT * FROM tarifa_categoria"):
@@ -370,16 +393,17 @@ class RepositorioTarifariosPostgres(_Base):
         ]
 
     def agregar(self, tarifario: Tarifario) -> None:
-        self._c.execute(
-            "INSERT INTO tarifario (id, vigente_desde, vigente_hasta, porcentaje_recargo)"
-            " VALUES (%s, %s, %s, %s)",
-            (
-                tarifario.id,
-                tarifario.vigente_desde,
-                tarifario.vigente_hasta,
-                tarifario.porcentaje_recargo,
-            ),
-        )
+        with _traducir_restricciones():
+            self._c.execute(
+                "INSERT INTO tarifario (id, vigente_desde, vigente_hasta, porcentaje_recargo)"
+                " VALUES (%s, %s, %s, %s)",
+                (
+                    tarifario.id,
+                    tarifario.vigente_desde,
+                    tarifario.vigente_hasta,
+                    tarifario.porcentaje_recargo,
+                ),
+            )
         for categoria in Categoria:
             self._c.execute(
                 "INSERT INTO tarifa_categoria (tarifario_id, categoria, monto_por_hora)"

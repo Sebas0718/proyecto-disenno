@@ -96,3 +96,37 @@ def test_un_coordinador_de_laboratorio_no_ve_el_horario_de_otro(cliente):
         "/api/laboratorios/LAB-2/horario", params={"fecha": dia(0).isoformat()}, headers=como("CL1")
     )
     assert respuesta.status_code == 403
+
+
+def test_soporte_corrige_tope_y_da_de_baja_asistente(cliente):
+    tope = cliente.patch("/api/asistentes/A1/tope", json={"nuevo_tope": 14}, headers=como("SOP"))
+    assert tope.status_code == 200
+    assert tope.json()["tope_horas"] == 14.0
+
+    baja = cliente.post("/api/asistentes/A1/baja", headers=como("SOP"))
+    assert baja.status_code == 200
+    assert baja.json()["estado"] == "DADO_DE_BAJA"
+
+
+def test_asistente_renuncia_via_api(cliente):
+    respuesta = cliente.post("/api/asistentes/A1/renuncia", headers=como("A1"))
+    assert respuesta.status_code == 200
+    assert respuesta.json()["estado"] == "RENUNCIO"
+
+
+def test_soporte_configura_y_consulta_tarifarios(cliente):
+    creado = cliente.post(
+        "/api/tarifarios",
+        json={
+            "vigente_desde": "2025-01-01",
+            "vigente_hasta": "2025-12-31",
+            "tarifa_a": "3000.00",
+            "tarifa_b": "2500.00",
+            "porcentaje_recargo": "50.00",
+        },
+        headers=como("SOP"),
+    )
+    assert creado.status_code == 201
+    lista = cliente.get("/api/tarifarios", headers=como("SOP"))
+    assert lista.status_code == 200
+    assert any(t["vigente_desde"] == "2025-01-01" for t in lista.json())

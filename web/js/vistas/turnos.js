@@ -31,8 +31,22 @@ export async function mostrar(contenedor, contexto) {
         `${t.laboratorio_id} · ${t.horas} h `, insigniaEstado(t.estado)),
       acciones);
 
+  async function renunciar() {
+    const ok = await confirmar(
+      "¿Renunciar como asistente?",
+      "Sus turnos futuros quedarán sin asignar y se avisará a los coordinadores. Esta acción no se puede deshacer.",
+      "Renunciar",
+    );
+    if (!ok) return;
+    const r = await api.renunciar(contexto.yo.id);
+    avisar("Renuncia registrada", `Quedaron ${r.turnos_liberados} turnos futuros sin asignar.`);
+    await contexto.refrescarAvisos();
+    await recargar();
+  }
+
   contenedor.replaceChildren(
-    encabezado("Mis turnos", "Próximas cuatro semanas"),
+    encabezado("Mis turnos", "Próximas cuatro semanas",
+      botonAccion("Renunciar", renunciar, { clase: "boton boton--peligro" })),
     el("section", { "aria-labelledby": "t-pendientes" },
       el("h2", { id: "t-pendientes" }, `Esperan su respuesta (${pendientes.length})`),
       lista(pendientes, (t) =>
