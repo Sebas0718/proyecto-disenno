@@ -208,6 +208,10 @@ def test_oferta_y_cambio_de_turno_via_api(cliente):
     assert turno.status_code == 201
     turno_id = turno.json()["turno_id"]
 
+    # E2 tiene que trabajar en LAB-1 para tomar la oferta (I-19).
+    otro = {**TURNO, "asistente_id": "E2", "dia": dia(2).isoformat()}
+    assert cliente.post("/api/turnos", json=otro, headers=como("CL1")).status_code == 201
+
     oferta = cliente.post(f"/api/turnos/{turno_id}/oferta", headers=como("A1"))
     assert oferta.status_code == 201
     oferta_id = oferta.json()["id"]

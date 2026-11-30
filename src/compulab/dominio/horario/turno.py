@@ -124,6 +124,12 @@ class Turno:
             and ahora >= self._intervalo.inicio + TOLERANCIA_DE_ENTRADA
         )
 
+    def abre_el_laboratorio(self, ahora: datetime) -> bool:
+        """Un turno confirmado abre el laboratorio, salvo que ya se haya caído (I-17):
+        si el asistente no llegó, el laboratorio está cerrado aunque el turno no termine.
+        Si llega tarde y marca entrada, vuelve a abrirlo."""
+        return self.confirmado and not self.se_cayo(ahora)
+
     def marcar_sin_asignar(self) -> None:
         """El asistente renunció o fue dado de baja: el turno futuro queda libre."""
         if not self.vigente:

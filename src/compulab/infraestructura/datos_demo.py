@@ -5,14 +5,16 @@ y la siguiente (para reservar y asignar) y asistencias del mes anterior (para
 cerrarlo). Se cargan con los mismos repositorios que usa el sistema, tanto en
 memoria como en PostgreSQL, así que hay una sola fuente de datos de ejemplo.
 
-Patrón semanal de turnos (todos CONFIRMADOS):
+Patrón semanal de turnos. Los que ya pasaron quedan CUBIERTOS, con su marca de
+entrada y su asistencia, como si el asistente los hubiera marcado; los de hoy en
+adelante, CONFIRMADOS:
   Lab 1: Pablo L/M/V 08-11 · Marco K/J 08-12 · Sofía L-V 13-15
   Lab 2: Jorge L-J 18-20 (nocturno: lleva recargo)
   Lab 3: Sofía sábado 08-10 (fin de semana: lleva recargo)
 El sábado de la semana próxima hay un turno de Pablo PENDIENTE de aceptación.
 Marco se queda una hora de más los jueves: trabaja 9 h con tope de 8, y esa
 hora queda sin pagar en el cierre. Pablo no llegó el último viernes del mes
-anterior: ese turno queda "no cubierto" y sin pago.
+anterior: ese turno queda NO_CUBIERTO y sin pago.
 """
 
 from __future__ import annotations
@@ -124,7 +126,7 @@ def cargar_datos_demo(uow: UnidadDeTrabajo, hoy: date) -> bool:
 
     uow.tarifarios.agregar(
         Tarifario(
-            "TAR-1",
+            "TAR-DEMO",  # no "TAR-1": ese lo genera la secuencia de la base (CU-20)
             vigente_desde=date(hoy.year - 1, 1, 1),
             vigente_hasta=None,
             tarifas_por_hora={
@@ -150,20 +152,35 @@ def cargar_datos_demo(uow: UnidadDeTrabajo, hoy: date) -> bool:
                 continue
             contador += 1
             intervalo = IntervaloTiempo.en_dia(dia, time(inicio), time(fin))
-            turno = Turno(
-                f"TS-{contador}", laboratorio_id, asistente_id, intervalo,
-                EstadoTurno.CONFIRMADO, "CL-1" if laboratorio_id == "LAB-1" else "SOP-1",
-            )  # fmt: skip
-            uow.turnos.agregar(turno)
+            asignado_por = "CL-1" if laboratorio_id == "LAB-1" else "SOP-1"
             if dia >= hoy:
+                uow.turnos.agregar(
+                    Turno(
+                        f"TS-{contador}", laboratorio_id, asistente_id, intervalo,
+                        EstadoTurno.CONFIRMADO, asignado_por,
+                    )
+                )  # fmt: skip
                 continue
             if asistente_id == "A-01" and dia == ultimo_viernes:
-                continue  # turno no cubierto: nadie marcó entrada
+                # Nadie marcó entrada: quedó no cubierto (CU-13) y no se paga.
+                uow.turnos.agregar(
+                    Turno(
+                        f"TS-{contador}", laboratorio_id, asistente_id, intervalo,
+                        EstadoTurno.NO_CUBIERTO, asignado_por,
+                    )
+                )  # fmt: skip
+                continue
             entrada, salida = intervalo.inicio, intervalo.fin
             if asistente_id == "A-03" and dia.weekday() == J:
                 salida += timedelta(hours=1)  # se quedó una hora de más
             if asistente_id == "A-01":
                 entrada += timedelta(minutes=5)  # llegó 5 minutos tarde
+            # Cubierto: con la marca de entrada, igual que lo deja MarcarSalida.
+            turno = Turno(
+                f"TS-{contador}", laboratorio_id, asistente_id, intervalo,
+                EstadoTurno.CUBIERTO, asignado_por, entrada,
+            )  # fmt: skip
+            uow.turnos.agregar(turno)
             asistencia = Asistencia(
                 f"AS-{contador}", turno.id, asistente_id, intervalo.inicio, entrada, salida
             )

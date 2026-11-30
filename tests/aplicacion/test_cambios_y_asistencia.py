@@ -23,11 +23,15 @@ from compulab.aplicacion.casos_uso.resolver_cambio_turno import (
     ResolverCambioTurno,
     ResolverCambioTurnoComando,
 )
-from compulab.dominio.comun.errores import TopeSemanalExcedido, TraslapeDeTurno
+from compulab.aplicacion.consultas import Consultas
+from compulab.dominio.comun.errores import NoAutorizado, TopeSemanalExcedido, TraslapeDeTurno
+from compulab.dominio.comun.usuario import Rol, Usuario
 from compulab.dominio.horario.oferta import EstadoOferta
 from compulab.dominio.horario.turno import EstadoTurno
 from compulab.dominio.reservas.reserva import EstadoReserva, Reserva
-from tests.dobles import Escenario, asistente, dia, en
+from tests.dobles import COORD_LAB1, Escenario, asistente, dia, en
+
+ASISTENTE_E2 = Usuario("E2", "Esteban Estudiante", Rol.ESTUDIANTE)
 
 
 @pytest.fixture
@@ -40,6 +44,7 @@ def esc() -> Escenario:
 
 def test_ofrecer_tomar_y_aprobar_cambio_reasigna_turno(esc: Escenario):
     turno = esc.con_turno(en(dia(0), 8, 10), asistente_id="A1", estado=EstadoTurno.CONFIRMADO)
+    esc.con_turno(en(dia(2), 8, 9), asistente_id="E2")  # E2 también trabaja en LAB-1 (I-19)
     oferta = OfrecerTurno(esc.fabrica, esc.directorio, esc.reloj).ejecutar(
         OfrecerTurnoComando("A1", turno.id)
     )
@@ -61,6 +66,7 @@ def test_aprobar_cambio_falla_si_candidato_tiene_traslape_o_supera_tope(esc: Esc
         asistente_id="E2",
         estado=EstadoTurno.CONFIRMADO,
     )
+    esc.con_turno(en(dia(3), 8, 9), asistente_id="E2")  # E2 también trabaja en LAB-1 (I-19)
     oferta = OfrecerTurno(esc.fabrica, esc.directorio, esc.reloj).ejecutar(
         OfrecerTurnoComando("A1", turno.id)
     )
@@ -175,3 +181,22 @@ def test_si_el_asistente_marco_entrada_el_turno_no_se_cae(esc: Escenario):
     _vigilar(esc, time(8, 30))
     assert esc.almacen.reservas[reserva.id].estado is EstadoReserva.ACTIVA
     assert esc.notificador.enviados == []
+
+
+def test_i19_solo_toma_la_oferta_un_asistente_del_mismo_laboratorio(esc: Escenario):
+    """ "La oferta queda visible para los demás asistentes del mismo laboratorio"."""
+    turno = esc.con_turno(en(dia(0), 8, 10), asistente_id="A1")
+    esc.con_turno(en(dia(1), 8, 10), laboratorio_id="LAB-2", asistente_id="E2")
+    oferta = OfrecerTurno(esc.fabrica, esc.directorio, esc.reloj).ejecutar(
+        OfrecerTurnoComando("A1", turno.id)
+    )
+    tomar = TomarOferta(esc.fabrica, esc.directorio, esc.reloj, esc.notificador)
+    with pytest.raises(NoAutorizado):
+        tomar.ejecutar(TomarOfertaComando("E2", oferta.id))  # solo trabaja en LAB-2
+
+    consultas = Consultas(esc.fabrica)
+    assert consultas.ofertas_del_laboratorio(ASISTENTE_E2, "LAB-1") == []
+    assert [o.id for o in consultas.ofertas_del_laboratorio(COORD_LAB1, "LAB-1")] == [oferta.id]
+
+    esc.con_turno(en(dia(2), 8, 9), asistente_id="E2")  # ahora también trabaja en LAB-1
+    assert tomar.ejecutar(TomarOfertaComando("E2", oferta.id)).estado is EstadoOferta.TOMADA

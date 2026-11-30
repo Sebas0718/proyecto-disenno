@@ -179,6 +179,14 @@ class _RepositorioTurnos:
     def caidos(self, ahora: datetime) -> list[Turno]:
         return [t for t in self._a.turnos.values() if t.se_cayo(ahora)]
 
+    def trabaja_en(self, asistente_id: str, laboratorio_id: str) -> bool:
+        return any(
+            t.asistente_id == asistente_id
+            and t.laboratorio_id == laboratorio_id
+            and t.estado is not EstadoTurno.RECHAZADO
+            for t in self._a.turnos.values()
+        )
+
 
 class _RepositorioReservas:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:
@@ -284,6 +292,9 @@ class _RepositorioTarifarios:
         return list(self._a.tarifarios.values())
 
     def agregar(self, tarifario: Tarifario) -> None:
+        self._a.tarifarios[tarifario.id] = tarifario
+
+    def actualizar(self, tarifario: Tarifario) -> None:
         self._a.tarifarios[tarifario.id] = tarifario
 
 

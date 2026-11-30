@@ -18,6 +18,40 @@ from compulab.dominio.pagos.tarifario import CatalogoDeTarifas, Tarifario
 TARIFAS = {Categoria.A: Dinero(Decimal(1000)), Categoria.B: Dinero(Decimal(2000))}
 
 
+class TestCatalogoRegistrar:
+    """CU-20: cambiar las tarifas no obliga a saber de antemano cuándo terminan las actuales."""
+
+    def _abierto(self) -> Tarifario:
+        return Tarifario("T-1", date(2026, 1, 1), None, TARIFAS, Decimal(50))
+
+    def test_el_nuevo_cierra_el_abierto_el_dia_anterior(self):
+        abierto = self._abierto()
+        nuevo = Tarifario("T-2", date(2027, 1, 1), None, TARIFAS, Decimal(60))
+        catalogo = CatalogoDeTarifas([abierto])
+        assert catalogo.registrar(nuevo) is abierto
+        assert abierto.vigente_hasta == date(2026, 12, 31)
+        assert catalogo.vigente_en(date(2026, 12, 31)) is abierto
+        assert catalogo.vigente_en(date(2027, 1, 1)) is nuevo
+
+    def test_si_se_traslapa_con_uno_cerrado_no_cambia_nada(self):
+        cerrado = Tarifario("T-1", date(2026, 1, 1), date(2026, 6, 30), TARIFAS, Decimal(50))
+        abierto = Tarifario("T-2", date(2026, 7, 1), None, TARIFAS, Decimal(50))
+        catalogo = CatalogoDeTarifas([cerrado, abierto])
+        with pytest.raises(DatoInvalido):
+            catalogo.registrar(Tarifario("T-3", date(2026, 6, 1), None, TARIFAS, Decimal(60)))
+        assert abierto.vigente_hasta is None
+
+    def test_un_nuevo_que_empieza_antes_que_el_abierto_se_rechaza(self):
+        catalogo = CatalogoDeTarifas([self._abierto()])
+        with pytest.raises(DatoInvalido):
+            catalogo.registrar(Tarifario("T-2", date(2025, 6, 1), None, TARIFAS, Decimal(60)))
+
+    def test_una_vigencia_con_fin_no_se_vuelve_a_cerrar(self):
+        t = Tarifario("T-1", date(2026, 1, 1), date(2026, 6, 30), TARIFAS, Decimal(50))
+        with pytest.raises(DatoInvalido):
+            t.cerrar_vigencia(date(2026, 5, 31))
+
+
 class TestTarifario:
     def test_necesita_tarifa_para_las_dos_categorias(self):
         with pytest.raises(DatoInvalido):

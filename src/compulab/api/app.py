@@ -241,7 +241,8 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
     # --- Reservas (CU-15, CU-16 y CU-16b) -----------------------------------------
     @app.get("/api/laboratorios/{laboratorio_id}/ocupacion")
     def ocupacion(laboratorio_id: str, fecha: date, usuario: Solicitante) -> dict[str, Any]:
-        return ocupacion_json(consultas.ocupacion(laboratorio_id, fecha), usuario.id)
+        ocupacion = consultas.ocupacion(laboratorio_id, fecha, contenedor.reloj.ahora())
+        return ocupacion_json(ocupacion, usuario.id)
 
     @app.post("/api/reservas", status_code=201)
     def reservar(entrada: ReservarMaquinaEntrada, usuario: Solicitante) -> dict[str, Any]:
@@ -398,7 +399,8 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
 
     @app.get("/api/laboratorios/{laboratorio_id}/ofertas")
     def ofertas_del_laboratorio(laboratorio_id: str, usuario: Solicitante) -> list[dict[str, Any]]:
-        return [oferta_json(o, nombres) for o in consultas.ofertas_del_laboratorio(laboratorio_id)]
+        ofertas = consultas.ofertas_del_laboratorio(usuario, laboratorio_id)
+        return [oferta_json(o, nombres) for o in ofertas]
 
     @app.post("/api/turnos/{turno_id}/oferta", status_code=201)
     def ofrecer_turno(turno_id: str, usuario: Solicitante) -> dict[str, Any]:

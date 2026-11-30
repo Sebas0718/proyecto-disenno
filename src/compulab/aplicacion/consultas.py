@@ -120,7 +120,7 @@ class Consultas:
             turnos = uow.turnos.del_asistente_en(asistente_id, _dias(desde, dias))
         return sorted(turnos, key=lambda t: t.intervalo.inicio)
 
-    def ocupacion(self, laboratorio_id: str, fecha: date) -> OcupacionDelDia:
+    def ocupacion(self, laboratorio_id: str, fecha: date, ahora: datetime) -> OcupacionDelDia:
         dia = _dias(fecha)
         with self._fabrica_uow() as uow:
             laboratorio = existente(
@@ -132,7 +132,9 @@ class Consultas:
                 del_dia = uow.reservas.de_maquina_en(maquina.id, dia)
                 reservas = [r for r in del_dia if r.ocupa_la_maquina]
                 maquinas.append(OcupacionMaquina(maquina, tuple(sorted(reservas, key=_por_inicio))))
-        abiertas = sorted((t.intervalo for t in turnos if t.confirmado), key=lambda i: i.inicio)
+        abiertas = sorted(
+            (t.intervalo for t in turnos if t.abre_el_laboratorio(ahora)), key=lambda i: i.inicio
+        )
         return OcupacionDelDia(laboratorio, tuple(abiertas), tuple(maquinas))
 
     def reservas_del_estudiante(self, estudiante_id: str, desde: date) -> list[Reserva]:
@@ -176,8 +178,17 @@ class Consultas:
         with self._fabrica_uow() as uow:
             return uow.postulaciones.del_estudiante(estudiante_id)
 
-    def ofertas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]:
+    def ofertas_del_laboratorio(
+        self, solicitante: Usuario, laboratorio_id: str
+    ) -> list[OfertaDeTurno]:
+        """Las ven los coordinadores de ese laboratorio (para aprobarlas) y los
+        asistentes que trabajan en él (I-19); a los demás se les muestra la lista vacía."""
         with self._fabrica_uow() as uow:
+            if not (
+                solicitante.puede_administrar_horario(laboratorio_id)
+                or uow.turnos.trabaja_en(solicitante.id, laboratorio_id)
+            ):
+                return []
             return uow.ofertas.activas_del_laboratorio(laboratorio_id)
 
     def turnos_sin_cubrir(

@@ -87,3 +87,13 @@ class TestTurnoEnCursoYCaido:
         t = self._turno()
         t.registrar_entrada(t.intervalo.inicio + timedelta(minutes=5))
         assert not t.se_cayo(t.intervalo.inicio + timedelta(minutes=30))
+
+    def test_abre_el_laboratorio_mientras_no_se_haya_caido(self):
+        t = self._turno()
+        assert t.abre_el_laboratorio(t.intervalo.inicio + timedelta(minutes=14))
+        assert not t.abre_el_laboratorio(t.intervalo.inicio + timedelta(minutes=15))
+        t.registrar_entrada(t.intervalo.inicio + timedelta(minutes=20))
+        assert t.abre_el_laboratorio(t.intervalo.inicio + timedelta(minutes=20))
+        assert not self._turno(EstadoTurno.PENDIENTE_ACEPTACION).abre_el_laboratorio(
+            t.intervalo.inicio
+        )

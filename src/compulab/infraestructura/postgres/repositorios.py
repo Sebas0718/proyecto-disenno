@@ -247,7 +247,7 @@ class RepositorioTurnosPostgres(_Base):
         with _traducir_restricciones():
             self._c.execute(
                 "INSERT INTO turno (id, laboratorio_id, asistente_id, asignado_por, inicio, fin,"
-                " estado) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                " estado, entrada_real) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
                 (
                     turno.id,
                     turno.laboratorio_id,
@@ -256,6 +256,7 @@ class RepositorioTurnosPostgres(_Base):
                     turno.intervalo.inicio,
                     turno.intervalo.fin,
                     turno.estado.value,
+                    turno.entrada_real,
                 ),
             )
 
@@ -309,6 +310,14 @@ class RepositorioTurnosPostgres(_Base):
             (TOLERANCIA_DE_ENTRADA, ahora),
         )
         return [_turno(f) for f in filas]
+
+    def trabaja_en(self, asistente_id: str, laboratorio_id: str) -> bool:
+        fila = self._uno(
+            "SELECT EXISTS (SELECT 1 FROM turno WHERE asistente_id = %s AND laboratorio_id = %s"
+            " AND estado <> 'RECHAZADO') AS trabaja",
+            (asistente_id, laboratorio_id),
+        )
+        return bool(fila and fila["trabaja"])
 
 
 # --- Reservas ----------------------------------------------------------------------------
@@ -481,6 +490,14 @@ class RepositorioTarifariosPostgres(_Base):
                 "INSERT INTO tarifa_categoria (tarifario_id, categoria, monto_por_hora)"
                 " VALUES (%s, %s, %s)",
                 (tarifario.id, categoria.value, tarifario.tarifa_de(categoria).monto),
+            )
+
+    def actualizar(self, tarifario: Tarifario) -> None:
+        """Lo único que cambia de un tarifario es el fin de su vigencia."""
+        with _traducir_restricciones():
+            self._c.execute(
+                "UPDATE tarifario SET vigente_hasta = %s WHERE id = %s",
+                (tarifario.vigente_hasta, tarifario.id),
             )
 
 

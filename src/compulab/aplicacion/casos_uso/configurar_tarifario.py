@@ -1,7 +1,9 @@
 """CU-20 Configurar tarifas y recargo (docs/02-casos-de-uso.md).
 
 El coordinador de soporte registra un Tarifario nuevo con su fecha de vigencia,
-sin programar. El sistema impide vigencias traslapadas.
+sin programar. Si el vigente no tenía fecha de fin, se cierra el día anterior al
+nuevo (``CatalogoDeTarifas.registrar``); cualquier otro traslape se rechaza. Y no se
+puede empezar dentro de un mes ya cerrado: cambiaría la historia de un cierre.
 """
 
 from __future__ import annotations
@@ -13,7 +15,8 @@ from decimal import Decimal
 from compulab.aplicacion.casos_uso.comun import identificar
 from compulab.aplicacion.puertos import DirectorioInstitucional, FabricaDeUnidadDeTrabajo
 from compulab.dominio.comun.dinero import Dinero
-from compulab.dominio.comun.errores import NoAutorizado
+from compulab.dominio.comun.errores import MesYaCerrado, NoAutorizado
+from compulab.dominio.comun.tiempo import Mes
 from compulab.dominio.horario.asistente import Categoria
 from compulab.dominio.pagos.tarifario import CatalogoDeTarifas, Tarifario
 
@@ -52,7 +55,15 @@ class ConfigurarTarifario:
                 },
                 porcentaje_recargo=comando.porcentaje_recargo,
             )
-            CatalogoDeTarifas([*uow.tarifarios.todos(), nuevo])
+            cerrados = [c.mes for c in uow.cierres.listar()]
+            if cerrados and Mes.de(comando.vigente_desde) <= (ultimo := max(cerrados)):
+                raise MesYaCerrado(
+                    f"El mes {ultimo.numero:02d}/{ultimo.anio} ya está cerrado: las tarifas "
+                    "nuevas deben empezar después del último mes cerrado."
+                )
+            cerrado = CatalogoDeTarifas(uow.tarifarios.todos()).registrar(nuevo)
+            if cerrado is not None:
+                uow.tarifarios.actualizar(cerrado)  # antes del nuevo: la base valida al insertar
             uow.tarifarios.agregar(nuevo)
             uow.confirmar()
             return nuevo

@@ -114,10 +114,25 @@ async function mostrarEstudiante(contenedor, contexto) {
     input: el("input", { type: "checkbox", value: l.id, checked: true }),
     etiqueta: `${l.nombre} (${l.campus})`,
   }));
-  const selDia = el("select", { id: "post-dia", clase: "campo" },
-    DIAS.map((d, i) => el("option", { value: String(i) }, d)));
-  const inicio = el("input", { id: "post-inicio", clase: "campo", type: "time", value: "08:00", required: true });
-  const fin = el("input", { id: "post-fin", clase: "campo", type: "time", value: "12:00", required: true });
+  // "Indicando en qué bloques horarios podría trabajar": uno o varios bloques semanales.
+  const bloques = [];
+  const listaBloques = el("div", { clase: "formulario" });
+  function agregarBloque() {
+    const n = bloques.length + 1;
+    const sufijo = n === 1 ? "" : `-${n}`;
+    const bloque = {
+      dia: el("select", { id: `post-dia${sufijo}`, clase: "campo" }, DIAS.map((d, i) => el("option", { value: String(i) }, d))),
+      inicio: el("input", { id: `post-inicio${sufijo}`, clase: "campo", type: "time", value: "08:00", required: true }),
+      fin: el("input", { id: `post-fin${sufijo}`, clase: "campo", type: "time", value: "12:00", required: true }),
+    };
+    bloques.push(bloque);
+    listaBloques.append(el("fieldset", {}, el("legend", {}, `Bloque ${n}`),
+      campo("Día disponible", bloque.dia),
+      el("div", { clase: "fila" }, campo("Desde", bloque.inicio), campo("Hasta", bloque.fin))));
+    if (n > 1) bloque.dia.focus();
+  }
+  agregarBloque();
+  const otroBloque = el("button", { clase: "boton", type: "button", onclick: agregarBloque }, "Agregar otro bloque");
   const boton = el("button", { clase: "boton boton--primario", type: "submit" }, "Enviar postulación");
 
   async function enviar(evento) {
@@ -126,7 +141,7 @@ async function mostrarEstudiante(contenedor, contexto) {
     await conBotonOcupado(boton, async () => {
       await api.postularse(abierta.id, {
         laboratorios_ids: seleccion,
-        bloques: [{ dia: Number(selDia.value), hora_inicio: inicio.value, hora_fin: fin.value }],
+        bloques: bloques.map((b) => ({ dia: Number(b.dia.value), hora_inicio: b.inicio.value, hora_fin: b.fin.value })),
       });
       avisar("Postulación enviada", `Convocatoria ${abierta.semestre}.`);
       await recargar();
@@ -142,9 +157,8 @@ async function mostrarEstudiante(contenedor, contexto) {
             el("p", { clase: "ayuda" }, `Abierta hasta el ${abierta.fecha_cierre}.`),
             el("fieldset", {}, el("legend", {}, "Laboratorios"),
               ...checks.map((c) => el("label", { style: "display:flex; gap:0.5rem; align-items:center" }, c.input, c.etiqueta))),
-            campo("Día disponible", selDia),
-            el("div", { clase: "fila" }, campo("Desde", inicio), campo("Hasta", fin)),
-            el("div", { clase: "acciones" }, boton))
+            listaBloques,
+            el("div", { clase: "acciones" }, otroBloque, boton))
         : tarjeta({ titulo: "Convocatoria" }, vacio("No hay convocatoria abierta en este momento.")),
       tarjeta({ titulo: "Mis postulaciones" },
         lista(mias, (p) =>

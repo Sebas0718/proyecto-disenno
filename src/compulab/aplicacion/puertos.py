@@ -120,6 +120,10 @@ class RepositorioTurnos(Protocol):
         """Confirmados sin entrada cuya tolerancia ya pasó (``Turno.se_cayo``)."""
         ...
 
+    def trabaja_en(self, asistente_id: str, laboratorio_id: str) -> bool:
+        """Tiene o tuvo algún turno no rechazado en ese laboratorio (I-19)."""
+        ...
+
 
 class RepositorioReservas(Protocol):
     def siguiente_id(self) -> str: ...
@@ -163,6 +167,8 @@ class RepositorioTarifarios(Protocol):
     def todos(self) -> list[Tarifario]: ...
 
     def agregar(self, tarifario: Tarifario) -> None: ...
+
+    def actualizar(self, tarifario: Tarifario) -> None: ...
 
 
 class RepositorioCierres(Protocol):
