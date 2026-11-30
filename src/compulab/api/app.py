@@ -32,12 +32,14 @@ from compulab.api.esquemas import (
     PostularseEntrada,
     RegistrarEntrevistaEntrada,
     ReservarMaquinaEntrada,
+    ResolverCambioEntrada,
     ResolverPostulacionEntrada,
     RespuestaTurnoEntrada,
     carga_json,
     cierre_json,
     convocatoria_json,
     ocupacion_json,
+    oferta_json,
     postulacion_json,
     reserva_json,
     tarifario_json,
@@ -50,9 +52,16 @@ from compulab.aplicacion.casos_uso.baja_asistente import BajaAsistenteComando
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMesComando
 from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifarioComando
 from compulab.aplicacion.casos_uso.corregir_tope import CorregirTopeComando
+from compulab.aplicacion.casos_uso.marcar_asistencia import MarcarAsistenciaComando
+from compulab.aplicacion.casos_uso.ofertar_turno import (
+    OfrecerTurnoComando,
+    RetirarOfertaComando,
+    TomarOfertaComando,
+)
 from compulab.aplicacion.casos_uso.postularse import PostularseComando
 from compulab.aplicacion.casos_uso.registrar_entrevista import RegistrarEntrevistaComando
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquinaComando
+from compulab.aplicacion.casos_uso.resolver_cambio_turno import ResolverCambioTurnoComando
 from compulab.aplicacion.casos_uso.resolver_postulacion import ResolverPostulacionComando
 from compulab.aplicacion.casos_uso.responder_turno import ResponderTurnoComando
 from compulab.dominio.comun.errores import (
@@ -366,20 +375,79 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
         )
         return {"estado": estado.value}
 
+    # --- Cambios de turno y asistencia (CU-09 a CU-14) ----------------------------
+    @app.get("/api/laboratorios/{laboratorio_id}/sin-cubrir")
+    def turnos_sin_cubrir(
+        laboratorio_id: str, fecha: date, usuario: Solicitante
+    ) -> list[dict[str, Any]]:
+        turnos = consultas.turnos_sin_cubrir(usuario, laboratorio_id, SemanaISO.de(fecha))
+        return [turno_json(t, nombres) for t in turnos]
+
+    @app.get("/api/laboratorios/{laboratorio_id}/ofertas")
+    def ofertas_del_laboratorio(laboratorio_id: str, usuario: Solicitante) -> list[dict[str, Any]]:
+        return [
+            oferta_json(o, nombres) for o in consultas.ofertas_del_laboratorio(laboratorio_id)
+        ]
+
+    @app.post("/api/turnos/{turno_id}/oferta", status_code=201)
+    def ofrecer_turno(turno_id: str, usuario: Solicitante) -> dict[str, Any]:
+        oferta = contenedor.ofrecer_turno.ejecutar(OfrecerTurnoComando(usuario.id, turno_id))
+        return oferta_json(oferta, nombres)
+
+    @app.post("/api/ofertas/{oferta_id}/tomar")
+    def tomar_oferta(oferta_id: str, usuario: Solicitante) -> dict[str, Any]:
+        oferta = contenedor.tomar_oferta.ejecutar(TomarOfertaComando(usuario.id, oferta_id))
+        return oferta_json(oferta, nombres)
+
+    @app.post("/api/ofertas/{oferta_id}/retirar")
+    def retirar_oferta(oferta_id: str, usuario: Solicitante) -> dict[str, Any]:
+        oferta = contenedor.retirar_oferta.ejecutar(RetirarOfertaComando(usuario.id, oferta_id))
+        return oferta_json(oferta, nombres)
+
+    @app.post("/api/ofertas/{oferta_id}/resolucion")
+    def resolver_cambio(
+        oferta_id: str, entrada: ResolverCambioEntrada, usuario: Solicitante
+    ) -> dict[str, str]:
+        estado = contenedor.resolver_cambio.ejecutar(
+            ResolverCambioTurnoComando(usuario.id, oferta_id, entrada.aprobar)
+        )
+        return {"estado": estado.value}
+
+    @app.post("/api/turnos/{turno_id}/entrada")
+    def marcar_entrada(turno_id: str, usuario: Solicitante) -> dict[str, str]:
+        contenedor.marcar_entrada.ejecutar(MarcarAsistenciaComando(usuario.id, turno_id))
+        return {"estado": "ENTRADA_MARCADA"}
+
+    @app.post("/api/turnos/{turno_id}/salida")
+    def marcar_salida(turno_id: str, usuario: Solicitante) -> dict[str, Any]:
+        asistencia = contenedor.marcar_salida.ejecutar(
+            MarcarAsistenciaComando(usuario.id, turno_id)
+        )
+        return {
+            "asistencia_id": asistencia.id,
+            "minutos_trabajados": asistencia.minutos_trabajados,
+        }
+
     if CARPETA_WEB.is_dir():
         app.mount("/", StaticFiles(directory=CARPETA_WEB, html=True), name="web")
     return app
 
 
 async def _liberar_periodicamente(contenedor: Contenedor) -> None:
-    """Tarea de fondo: CU-16, liberar reservas sin presentarse (cada minuto)."""
+    """Tareas de fondo (cada minuto): CU-16, CU-12 y CU-13."""
     while True:
         try:
             liberadas = await asyncio.to_thread(contenedor.liberar_reservas.ejecutar)
             if liberadas:
                 registro.info("Se liberaron %s reservas por ausencia.", liberadas)
+            vencidas = await asyncio.to_thread(contenedor.vencer_ofertas.ejecutar)
+            if vencidas:
+                registro.info("Se vencieron %s ofertas de turno.", vencidas)
+            no_cubiertos = await asyncio.to_thread(contenedor.cerrar_no_cubiertos.ejecutar)
+            if no_cubiertos:
+                registro.info("Se cerraron %s turnos como no cubiertos.", no_cubiertos)
         except Exception:  # la tarea no debe morir por un fallo puntual
-            registro.exception("Falló la liberación periódica de reservas.")
+            registro.exception("Falló la tarea periódica en segundo plano.")
         await asyncio.sleep(SEGUNDOS_ENTRE_LIBERACIONES)
 
 

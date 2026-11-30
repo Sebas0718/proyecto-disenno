@@ -61,7 +61,8 @@ CREATE TABLE turno (
     inicio          timestamp NOT NULL,
     fin             timestamp NOT NULL,
     estado          text NOT NULL
-                    CHECK (estado IN ('PENDIENTE_ACEPTACION', 'CONFIRMADO', 'RECHAZADO', 'SIN_ASIGNAR')),
+                    CHECK (estado IN ('PENDIENTE_ACEPTACION', 'CONFIRMADO', 'RECHAZADO', 'SIN_ASIGNAR', 'CUBIERTO', 'NO_CUBIERTO')),
+    entrada_real    timestamp,
     CHECK (fin > inicio),
     CHECK (inicio::date = fin::date),
     -- Regla 1 del enunciado: un asistente no tiene dos turnos que se traslapen,
@@ -103,6 +104,8 @@ CREATE INDEX reserva_activas ON reserva (inicio) WHERE estado = 'ACTIVA';
 -- --------------------------------------------------------------------------
 -- Asistencias (marcas reales de entrada y salida)
 -- --------------------------------------------------------------------------
+CREATE SEQUENCE asistencia_numero;
+
 CREATE TABLE asistencia (
     id                 text PRIMARY KEY,
     turno_id           text NOT NULL UNIQUE REFERENCES turno (id),
@@ -220,4 +223,21 @@ CREATE TABLE postulacion_bloque (
     hora_fin        time NOT NULL,
     CHECK (hora_fin > hora_inicio),
     PRIMARY KEY (postulacion_id, dia_semana, hora_inicio)
+);
+
+-- --------------------------------------------------------------------------
+-- Ofertas de turno (CU-09 a CU-12)
+-- --------------------------------------------------------------------------
+CREATE SEQUENCE oferta_numero;
+
+CREATE TABLE oferta_turno (
+    id              text PRIMARY KEY,
+    turno_id        text NOT NULL REFERENCES turno (id),
+    laboratorio_id  text NOT NULL REFERENCES laboratorio (id),
+    ofrecido_por    text NOT NULL REFERENCES asistente (id),
+    inicio_turno    timestamp NOT NULL,
+    estado          text NOT NULL CHECK (
+                        estado IN ('PUBLICADA', 'TOMADA', 'RETIRADA', 'VENCIDA', 'APROBADA', 'RECHAZADA')
+                    ),
+    candidato_id    text REFERENCES asistente (id)
 );

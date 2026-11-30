@@ -19,7 +19,8 @@ from compulab.dominio.comun.errores import NoAutorizado
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes, SemanaISO
 from compulab.dominio.comun.usuario import Rol, Usuario
 from compulab.dominio.horario.asistente import Asistente
-from compulab.dominio.horario.turno import Turno
+from compulab.dominio.horario.oferta import OfertaDeTurno
+from compulab.dominio.horario.turno import EstadoTurno, Turno
 from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
 from compulab.dominio.reclutamiento.convocatoria import Convocatoria
@@ -158,3 +159,21 @@ class Consultas:
     def mis_postulaciones(self, estudiante_id: str) -> list[Postulacion]:
         with self._fabrica_uow() as uow:
             return uow.postulaciones.del_estudiante(estudiante_id)
+
+    def ofertas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]:
+        with self._fabrica_uow() as uow:
+            return uow.ofertas.activas_del_laboratorio(laboratorio_id)
+
+    def turnos_sin_cubrir(
+        self, solicitante: Usuario, laboratorio_id: str, semana: SemanaISO
+    ) -> list[Turno]:
+        """CU-14: turnos sin asignar o no cubiertos de una semana."""
+        if not solicitante.puede_administrar_horario(laboratorio_id):
+            raise NoAutorizado("Solo puede consultar turnos sin cubrir de su laboratorio.")
+        with self._fabrica_uow() as uow:
+            existente(uow.laboratorios.obtener(laboratorio_id), f"el laboratorio {laboratorio_id}")
+            turnos = uow.turnos.del_laboratorio_en(laboratorio_id, semana.intervalo)
+        return sorted(
+            (t for t in turnos if t.estado in (EstadoTurno.SIN_ASIGNAR, EstadoTurno.NO_CUBIERTO)),
+            key=lambda t: t.intervalo.inicio,
+        )

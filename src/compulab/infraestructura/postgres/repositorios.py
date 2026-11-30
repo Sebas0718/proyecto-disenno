@@ -31,6 +31,7 @@ from compulab.dominio.comun.errores import (
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes
 from compulab.dominio.horario.asistente import Asistente, Categoria, EstadoAsistente
 from compulab.dominio.horario.disponibilidad import BloqueDisponible, DiaSemana, Disponibilidad
+from compulab.dominio.horario.oferta import EstadoOferta, OfertaDeTurno
 from compulab.dominio.horario.turno import EstadoTurno, Turno
 from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.cierre import CierreMensual
@@ -222,6 +223,7 @@ def _turno(f: Fila) -> Turno:
         IntervaloTiempo(f["inicio"], f["fin"]),
         EstadoTurno(f["estado"]),
         f["asignado_por"],
+        f.get("entrada_real"),
     )
 
 
@@ -254,7 +256,8 @@ class RepositorioTurnosPostgres(_Base):
     def actualizar(self, turno: Turno) -> None:
         with _traducir_restricciones():
             self._c.execute(
-                "UPDATE turno SET estado = %s WHERE id = %s", (turno.estado.value, turno.id)
+                "UPDATE turno SET asistente_id = %s, estado = %s, entrada_real = %s WHERE id = %s",
+                (turno.asistente_id, turno.estado.value, turno.entrada_real, turno.id),
             )
 
     def del_asistente_en(self, asistente_id: str, periodo: IntervaloTiempo) -> list[Turno]:
@@ -282,6 +285,14 @@ class RepositorioTurnosPostgres(_Base):
         filas = self._todos(
             "SELECT * FROM turno WHERE asistente_id = %s AND inicio >= %s",
             (asistente_id, desde),
+        )
+        return [_turno(f) for f in filas]
+
+    def confirmados_terminados(self, ahora: datetime) -> list[Turno]:
+        filas = self._todos(
+            "SELECT * FROM turno WHERE estado = 'CONFIRMADO' AND entrada_real IS NULL"
+            " AND fin <= %s",
+            (ahora,),
         )
         return [_turno(f) for f in filas]
 
@@ -354,11 +365,27 @@ class RepositorioReservasPostgres(_Base):
         )
         return [_reserva(f) for f in filas]
 
+    def activas_en_laboratorio(
+        self, laboratorio_id: str, periodo: IntervaloTiempo
+    ) -> list[Reserva]:
+        filas = self._todos(
+            "SELECT r.* FROM reserva r JOIN maquina m ON m.id = r.maquina_id"
+            " WHERE m.laboratorio_id = %s AND r.estado = 'ACTIVA'"
+            " AND r.inicio < %s AND r.fin > %s",
+            (laboratorio_id, periodo.fin, periodo.inicio),
+        )
+        return [_reserva(f) for f in filas]
+
 
 # --- Asistencias y tarifas -------------------------------------------------------------------
 
 
 class RepositorioAsistenciasPostgres(_Base):
+    def siguiente_id(self) -> str:
+        fila = self._uno("SELECT 'ASIS-' || nextval('asistencia_numero') AS id")
+        assert fila is not None
+        return fila["id"]
+
     def en(self, periodo: IntervaloTiempo) -> list[Asistencia]:
         filas = self._todos(
             "SELECT * FROM asistencia WHERE entrada >= %s AND entrada < %s ORDER BY entrada",
@@ -666,4 +693,73 @@ class RepositorioPostulacionesPostgres(_Base):
                 e.resultado if e else None,
                 postulacion.id,
             ),
+        )
+
+
+# --- Ofertas de turno --------------------------------------------------------------------------
+
+
+def _oferta(f: Fila) -> OfertaDeTurno:
+    return OfertaDeTurno(
+        id=f["id"],
+        turno_id=f["turno_id"],
+        laboratorio_id=f["laboratorio_id"],
+        ofrecido_por=f["ofrecido_por"],
+        inicio_turno=f["inicio_turno"],
+        estado=EstadoOferta(f["estado"]),
+        candidato_id=f["candidato_id"],
+    )
+
+
+class RepositorioOfertasPostgres(_Base):
+    def siguiente_id(self) -> str:
+        fila = self._uno("SELECT 'OF-' || nextval('oferta_numero') AS id")
+        assert fila is not None
+        return fila["id"]
+
+    def obtener(self, oferta_id: str) -> OfertaDeTurno | None:
+        fila = self._uno("SELECT * FROM oferta_turno WHERE id = %s", (oferta_id,))
+        return _oferta(fila) if fila else None
+
+    def activas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]:
+        filas = self._todos(
+            "SELECT * FROM oferta_turno WHERE laboratorio_id = %s"
+            " AND estado IN ('PUBLICADA', 'TOMADA') ORDER BY inicio_turno",
+            (laboratorio_id,),
+        )
+        return [_oferta(f) for f in filas]
+
+    def por_turno(self, turno_id: str) -> OfertaDeTurno | None:
+        fila = self._uno(
+            "SELECT * FROM oferta_turno WHERE turno_id = %s"
+            " AND estado IN ('PUBLICADA', 'TOMADA') LIMIT 1",
+            (turno_id,),
+        )
+        return _oferta(fila) if fila else None
+
+    def publicadas(self) -> list[OfertaDeTurno]:
+        return [
+            _oferta(f)
+            for f in self._todos("SELECT * FROM oferta_turno WHERE estado = 'PUBLICADA'")
+        ]
+
+    def agregar(self, oferta: OfertaDeTurno) -> None:
+        self._c.execute(
+            "INSERT INTO oferta_turno (id, turno_id, laboratorio_id, ofrecido_por,"
+            " inicio_turno, estado, candidato_id) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (
+                oferta.id,
+                oferta.turno_id,
+                oferta.laboratorio_id,
+                oferta.ofrecido_por,
+                oferta.inicio_turno,
+                oferta.estado.value,
+                oferta.candidato_id,
+            ),
+        )
+
+    def actualizar(self, oferta: OfertaDeTurno) -> None:
+        self._c.execute(
+            "UPDATE oferta_turno SET estado = %s, candidato_id = %s WHERE id = %s",
+            (oferta.estado.value, oferta.candidato_id, oferta.id),
         )

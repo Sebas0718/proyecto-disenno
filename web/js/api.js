@@ -70,4 +70,12 @@ export const api = {
   misPostulaciones: () => pedir("GET", "/mis-postulaciones"),
   registrarEntrevista: (postId, resultado) => pedir("POST", `/postulaciones/${postId}/entrevista`, { resultado }),
   resolverPostulacion: (postId, datos) => pedir("POST", `/postulaciones/${postId}/resolucion`, datos),
+  sinCubrir: (lab, fecha) => pedir("GET", `/laboratorios/${lab}/sin-cubrir?fecha=${fecha}`),
+  ofertas: (lab) => pedir("GET", `/laboratorios/${lab}/ofertas`),
+  ofrecerTurno: (turnoId) => pedir("POST", `/turnos/${turnoId}/oferta`),
+  tomarOferta: (ofertaId) => pedir("POST", `/ofertas/${ofertaId}/tomar`),
+  retirarOferta: (ofertaId) => pedir("POST", `/ofertas/${ofertaId}/retirar`),
+  resolverCambio: (ofertaId, aprobar) => pedir("POST", `/ofertas/${ofertaId}/resolucion`, { aprobar }),
+  marcarEntrada: (turnoId) => pedir("POST", `/turnos/${turnoId}/entrada`),
+  marcarSalida: (turnoId) => pedir("POST", `/turnos/${turnoId}/salida`),
 };

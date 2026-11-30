@@ -15,6 +15,7 @@ from tests.dobles import Escenario, asistente, dia, en, tarifario
 def cliente(tmp_path) -> TestClient:
     esc = Escenario()
     esc.con_asistente(asistente("A1", tope=10))
+    esc.con_asistente(asistente("E2", tope=10))
     esc.con_turno(en(dia(0), 8, 12), asistente_id="A1")
     esc.con_tarifario(tarifario())
     contenedor = construir_contenedor(esc.fabrica, esc.reloj, tmp_path, esc.directorio)
@@ -167,3 +168,42 @@ def test_flujo_reclutamiento_via_api(cliente):
     )
     assert res.status_code == 200
     assert res.json()["estado"] == "ADMITIDA"
+
+
+def test_oferta_y_cambio_de_turno_via_api(cliente):
+    turno = cliente.post(
+        "/api/turnos",
+        json={
+            "laboratorio_id": "LAB-1",
+            "asistente_id": "A1",
+            "dia": dia(0).isoformat(),
+            "hora_inicio": "15:00",
+            "hora_fin": "17:00",
+        },
+        headers=como("CL1"),
+    )
+    assert turno.status_code == 201
+    turno_id = turno.json()["turno_id"]
+
+    oferta = cliente.post(f"/api/turnos/{turno_id}/oferta", headers=como("A1"))
+    assert oferta.status_code == 201
+    oferta_id = oferta.json()["id"]
+
+    tomada = cliente.post(f"/api/ofertas/{oferta_id}/tomar", headers=como("E2"))
+    assert tomada.status_code == 200
+    assert tomada.json()["estado"] == "TOMADA"
+
+    aprobada = cliente.post(
+        f"/api/ofertas/{oferta_id}/resolucion",
+        json={"aprobar": True},
+        headers=como("CL1"),
+    )
+    assert aprobada.status_code == 200
+    assert aprobada.json()["estado"] == "APROBADA"
+
+    sin_cubrir = cliente.get(
+        "/api/laboratorios/LAB-1/sin-cubrir",
+        params={"fecha": dia(0).isoformat()},
+        headers=como("CL1"),
+    )
+    assert sin_cubrir.status_code == 200

@@ -17,6 +17,7 @@ from compulab.aplicacion.consultas import CargaSemanal, OcupacionDelDia
 from compulab.dominio.comun.tiempo import IntervaloTiempo
 from compulab.dominio.comun.usuario import Usuario
 from compulab.dominio.horario.asistente import Categoria
+from compulab.dominio.horario.oferta import OfertaDeTurno
 from compulab.dominio.horario.turno import Turno
 from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
@@ -88,6 +89,10 @@ class ResolverPostulacionEntrada(BaseModel):
     tope_horas_semanales: Decimal | None = None
 
 
+class ResolverCambioEntrada(BaseModel):
+    aprobar: bool
+
+
 # --- Salida ------------------------------------------------------------------------
 
 
@@ -114,6 +119,7 @@ def turno_json(turno: Turno, nombres: dict[str, str] | None = None) -> dict[str,
         "asistente_nombre": nombres.get(turno.asistente_id, turno.asistente_id),
         "estado": turno.estado.value,
         "horas": turno.intervalo.minutos / 60,
+        "entrada_real": turno.entrada_real.isoformat() if turno.entrada_real else None,
         **intervalo_json(turno.intervalo),
     }
 
@@ -244,4 +250,19 @@ def postulacion_json(p: Postulacion) -> dict[str, Any]:
             if p.entrevista
             else None
         ),
+    }
+
+
+def oferta_json(o: OfertaDeTurno, nombres: dict[str, str] | None = None) -> dict[str, Any]:
+    nombres = nombres or {}
+    return {
+        "id": o.id,
+        "turno_id": o.turno_id,
+        "laboratorio_id": o.laboratorio_id,
+        "ofrecido_por": o.ofrecido_por,
+        "ofrecido_por_nombre": nombres.get(o.ofrecido_por, o.ofrecido_por),
+        "inicio_turno": o.inicio_turno.isoformat(),
+        "estado": o.estado.value,
+        "candidato_id": o.candidato_id,
+        "candidato_nombre": nombres.get(o.candidato_id, o.candidato_id) if o.candidato_id else None,
     }

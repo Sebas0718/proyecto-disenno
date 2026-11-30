@@ -21,6 +21,7 @@ from typing import Protocol, Self
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes
 from compulab.dominio.comun.usuario import Usuario
 from compulab.dominio.horario.asistente import Asistente
+from compulab.dominio.horario.oferta import OfertaDeTurno
 from compulab.dominio.horario.turno import Turno
 from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.cierre import CierreMensual
@@ -111,6 +112,8 @@ class RepositorioTurnos(Protocol):
 
     def futuros_del_asistente(self, asistente_id: str, desde: datetime) -> list[Turno]: ...
 
+    def confirmados_terminados(self, ahora: datetime) -> list[Turno]: ...
+
 
 class RepositorioReservas(Protocol):
     def siguiente_id(self) -> str: ...
@@ -129,8 +132,14 @@ class RepositorioReservas(Protocol):
         """Reservas ACTIVAS cuyo plazo de llegada de 15 minutos ya venció."""
         ...
 
+    def activas_en_laboratorio(
+        self, laboratorio_id: str, periodo: IntervaloTiempo
+    ) -> list[Reserva]: ...
+
 
 class RepositorioAsistencias(Protocol):
+    def siguiente_id(self) -> str: ...
+
     def en(self, periodo: IntervaloTiempo) -> list[Asistencia]:
         """Asistencias cuya entrada cae dentro del periodo."""
         ...
@@ -188,6 +197,22 @@ class RepositorioPostulaciones(Protocol):
     def actualizar(self, postulacion: Postulacion) -> None: ...
 
 
+class RepositorioOfertas(Protocol):
+    def siguiente_id(self) -> str: ...
+
+    def obtener(self, oferta_id: str) -> OfertaDeTurno | None: ...
+
+    def activas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]: ...
+
+    def por_turno(self, turno_id: str) -> OfertaDeTurno | None: ...
+
+    def publicadas(self) -> list[OfertaDeTurno]: ...
+
+    def agregar(self, oferta: OfertaDeTurno) -> None: ...
+
+    def actualizar(self, oferta: OfertaDeTurno) -> None: ...
+
+
 # --- Unidad de trabajo ---------------------------------------------------------------
 
 
@@ -215,6 +240,7 @@ class UnidadDeTrabajo(Protocol):
     cierres: RepositorioCierres
     convocatorias: RepositorioConvocatorias
     postulaciones: RepositorioPostulaciones
+    ofertas: RepositorioOfertas
 
     def __enter__(self) -> Self: ...
 

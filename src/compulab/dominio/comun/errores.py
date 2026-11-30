@@ -77,6 +77,14 @@ class LaboratorioYaCubierto(ReglaDeNegocioViolada):
     codigo = "E-LABORATORIO-CUBIERTO"
 
 
+class OfertaYaTomada(ReglaDeNegocioViolada):
+    codigo = "E-OFERTA-YA-TOMADA"
+
+
+class OfertaVencida(ReglaDeNegocioViolada):
+    codigo = "E-OFERTA-VENCIDA"
+
+
 # --- Reservas ------------------------------------------------------------------
 
 

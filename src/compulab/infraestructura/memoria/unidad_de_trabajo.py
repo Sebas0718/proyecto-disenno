@@ -28,6 +28,7 @@ from compulab.dominio.comun.errores import (
 )
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes
 from compulab.dominio.horario.asistente import Asistente
+from compulab.dominio.horario.oferta import EstadoOferta, OfertaDeTurno
 from compulab.dominio.horario.turno import EstadoTurno, Turno
 from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.cierre import CierreMensual
@@ -52,6 +53,7 @@ class AlmacenEnMemoria:
     cierres: dict[Mes, CierreMensual] = field(default_factory=dict)
     convocatorias: dict[str, Convocatoria] = field(default_factory=dict)
     postulaciones: dict[str, Postulacion] = field(default_factory=dict)
+    ofertas: dict[str, OfertaDeTurno] = field(default_factory=dict)
     contadores: dict[str, int] = field(default_factory=dict)
 
     def siguiente_id(self, prefijo: str) -> str:
@@ -162,6 +164,15 @@ class _RepositorioTurnos:
             if t.asistente_id == asistente_id and t.intervalo.inicio >= desde
         ]
 
+    def confirmados_terminados(self, ahora: datetime) -> list[Turno]:
+        return [
+            t
+            for t in self._a.turnos.values()
+            if t.estado is EstadoTurno.CONFIRMADO
+            and t.entrada_real is None
+            and t.intervalo.fin <= ahora
+        ]
+
 
 class _RepositorioReservas:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:
@@ -211,10 +222,27 @@ class _RepositorioReservas:
             if r.estado is EstadoReserva.ACTIVA and r.limite_de_llegada <= ahora
         ]
 
+    def activas_en_laboratorio(
+        self, laboratorio_id: str, periodo: IntervaloTiempo
+    ) -> list[Reserva]:
+        maquinas_lab = {
+            m.id for m in self._a.maquinas.values() if m.laboratorio_id == laboratorio_id
+        }
+        return [
+            r
+            for r in self._a.reservas.values()
+            if r.maquina_id in maquinas_lab
+            and r.estado is EstadoReserva.ACTIVA
+            and _tocan(r.intervalo, periodo)
+        ]
+
 
 class _RepositorioAsistencias:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:
         self._a = almacen
+
+    def siguiente_id(self) -> str:
+        return self._a.siguiente_id("ASIS")
 
     def en(self, periodo: IntervaloTiempo) -> list[Asistencia]:
         return [
@@ -319,6 +347,40 @@ class _RepositorioPostulaciones:
         self._a.postulaciones[postulacion.id] = postulacion
 
 
+class _RepositorioOfertas:
+    def __init__(self, almacen: AlmacenEnMemoria) -> None:
+        self._a = almacen
+
+    def siguiente_id(self) -> str:
+        return self._a.siguiente_id("OF")
+
+    def obtener(self, oferta_id: str) -> OfertaDeTurno | None:
+        return self._a.ofertas.get(oferta_id)
+
+    def activas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]:
+        return [
+            o
+            for o in self._a.ofertas.values()
+            if o.laboratorio_id == laboratorio_id
+            and o.estado in (EstadoOferta.PUBLICADA, EstadoOferta.TOMADA)
+        ]
+
+    def por_turno(self, turno_id: str) -> OfertaDeTurno | None:
+        for o in self._a.ofertas.values():
+            if o.turno_id == turno_id and o.estado in (EstadoOferta.PUBLICADA, EstadoOferta.TOMADA):
+                return o
+        return None
+
+    def publicadas(self) -> list[OfertaDeTurno]:
+        return [o for o in self._a.ofertas.values() if o.estado is EstadoOferta.PUBLICADA]
+
+    def agregar(self, oferta: OfertaDeTurno) -> None:
+        self._a.ofertas[oferta.id] = oferta
+
+    def actualizar(self, oferta: OfertaDeTurno) -> None:
+        self._a.ofertas[oferta.id] = oferta
+
+
 class UnidadDeTrabajoEnMemoria:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:
         self._almacen = almacen
@@ -337,6 +399,7 @@ class UnidadDeTrabajoEnMemoria:
         self.cierres = _RepositorioCierres(self._copia)
         self.convocatorias = _RepositorioConvocatorias(self._copia)
         self.postulaciones = _RepositorioPostulaciones(self._copia)
+        self.ofertas = _RepositorioOfertas(self._copia)
         return self
 
     def __exit__(

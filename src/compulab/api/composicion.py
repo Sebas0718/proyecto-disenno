@@ -24,9 +24,21 @@ from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMes
 from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifario
 from compulab.aplicacion.casos_uso.corregir_tope import CorregirTope
 from compulab.aplicacion.casos_uso.liberar_reservas import LiberarReservasNoPresentadas
+from compulab.aplicacion.casos_uso.marcar_asistencia import (
+    CerrarTurnosNoCubiertos,
+    MarcarEntrada,
+    MarcarSalida,
+)
+from compulab.aplicacion.casos_uso.ofertar_turno import (
+    OfrecerTurno,
+    RetirarOferta,
+    TomarOferta,
+    VencerOfertas,
+)
 from compulab.aplicacion.casos_uso.postularse import Postularse
 from compulab.aplicacion.casos_uso.registrar_entrevista import RegistrarEntrevista
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquina
+from compulab.aplicacion.casos_uso.resolver_cambio_turno import ResolverCambioTurno
 from compulab.aplicacion.casos_uso.resolver_postulacion import ResolverPostulacion
 from compulab.aplicacion.casos_uso.responder_turno import ResponderTurnoPendiente
 from compulab.aplicacion.consultas import Consultas
@@ -61,6 +73,14 @@ class Contenedor:
     postularse: Postularse
     registrar_entrevista: RegistrarEntrevista
     resolver_postulacion: ResolverPostulacion
+    ofrecer_turno: OfrecerTurno
+    tomar_oferta: TomarOferta
+    retirar_oferta: RetirarOferta
+    vencer_ofertas: VencerOfertas
+    resolver_cambio: ResolverCambioTurno
+    marcar_entrada: MarcarEntrada
+    marcar_salida: MarcarSalida
+    cerrar_no_cubiertos: CerrarTurnosNoCubiertos
 
 
 def construir_contenedor(
@@ -90,6 +110,14 @@ def construir_contenedor(
         postularse=Postularse(fabrica_uow, directorio, reloj),
         registrar_entrevista=RegistrarEntrevista(fabrica_uow, directorio, reloj),
         resolver_postulacion=ResolverPostulacion(fabrica_uow, directorio, notificador),
+        ofrecer_turno=OfrecerTurno(fabrica_uow, directorio, reloj),
+        tomar_oferta=TomarOferta(fabrica_uow, directorio, reloj, notificador),
+        retirar_oferta=RetirarOferta(fabrica_uow, directorio),
+        vencer_ofertas=VencerOfertas(fabrica_uow, reloj, notificador),
+        resolver_cambio=ResolverCambioTurno(fabrica_uow, directorio, reloj, notificador),
+        marcar_entrada=MarcarEntrada(fabrica_uow, directorio, reloj),
+        marcar_salida=MarcarSalida(fabrica_uow, directorio, reloj),
+        cerrar_no_cubiertos=CerrarTurnosNoCubiertos(fabrica_uow, directorio, reloj, notificador),
     )
 
 

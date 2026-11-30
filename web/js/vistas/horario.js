@@ -15,9 +15,11 @@ export async function mostrar(contenedor, { yo, refrescarAvisos }) {
   const propios = yo.rol === "COORDINADOR_SOPORTE" ? laboratorios : laboratorios.filter((l) => l.id === yo.laboratorio_id);
   if (!propios.some((l) => l.id === estado.laboratorio)) estado.laboratorio = propios[0].id;
 
-  const [horario, asistentes] = await Promise.all([
+  const [horario, asistentes, sinCubrir, ofertas] = await Promise.all([
     api.horario(estado.laboratorio, estado.fecha),
     api.asistentes(estado.fecha),
+    api.sinCubrir(estado.laboratorio, estado.fecha),
+    api.ofertas(estado.laboratorio),
   ]);
   const lunes = aFecha(horario.lunes);
   const laboratorio = propios.find((l) => l.id === estado.laboratorio);
@@ -50,6 +52,8 @@ export async function mostrar(contenedor, { yo, refrescarAvisos }) {
             await refrescarAvisos();
             await recargar();
           })),
+        panelCambiosPendientes(ofertas, recargar, refrescarAvisos),
+        panelSinCubrir(sinCubrir),
         esSoporte ? panelAsistentes(asistentes, recargar, refrescarAvisos) : null)),
   );
 }
@@ -182,4 +186,39 @@ function panelAsistentes(asistentes, recargar, refrescarAvisos) {
             await recargar();
           }, { clase: "boton boton--peligro" })));
     }, "No hay asistentes activos."));
+}
+
+function panelCambiosPendientes(ofertas, recargar, refrescarAvisos) {
+  const tomadas = ofertas.filter((o) => o.estado === "TOMADA");
+  return tarjeta({ titulo: `Cambios por aprobar (${tomadas.length})` },
+    lista(tomadas, (o) =>
+      el("li", { clase: "lista__item" },
+        el("span", {},
+          el("strong", {}, `${fechaCorta(o.inicio_turno)} · ${hora(o.inicio_turno)}`), el("br"),
+          `${o.ofrecido_por_nombre} → ${o.candidato_nombre}`),
+        el("span", { clase: "acciones" },
+          botonAccion("Aprobar", async () => {
+            await api.resolverCambio(o.id, true);
+            avisar("Cambio aprobado", `Nuevo responsable: ${o.candidato_nombre}.`);
+            await refrescarAvisos();
+            await recargar();
+          }, { clase: "boton boton--primario" }),
+          botonAccion("Rechazar", async () => {
+            await api.resolverCambio(o.id, false);
+            avisar("Cambio rechazado", "El turno permanece con su titular.");
+            await refrescarAvisos();
+            await recargar();
+          }, { clase: "boton boton--peligro" }))),
+    "No hay cambios pendientes."));
+}
+
+function panelSinCubrir(turnos) {
+  return tarjeta({ titulo: `Turnos sin cubrir (${turnos.length})` },
+    lista(turnos, (t) =>
+      el("li", { clase: "lista__item" },
+        el("span", {},
+          el("strong", {}, `${fechaCorta(t.inicio)} · ${hora(t.inicio)}–${hora(t.fin)}`), el("br"),
+          t.asistente_nombre),
+        insigniaEstado(t.estado)),
+    "Todos los turnos de esta semana están cubiertos."));
 }

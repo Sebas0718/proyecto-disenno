@@ -12,6 +12,7 @@ Máquina de estados (patrón State, versión simple con un Enum):
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 
 from compulab.dominio.comun.errores import DatoInvalido, TransicionInvalida
@@ -24,6 +25,8 @@ class EstadoTurno(StrEnum):
     CONFIRMADO = "CONFIRMADO"
     RECHAZADO = "RECHAZADO"
     SIN_ASIGNAR = "SIN_ASIGNAR"
+    CUBIERTO = "CUBIERTO"
+    NO_CUBIERTO = "NO_CUBIERTO"
 
 
 class Turno:
@@ -35,6 +38,7 @@ class Turno:
         intervalo: IntervaloTiempo,
         estado: EstadoTurno,
         asignado_por: str,
+        entrada_real: datetime | None = None,
     ) -> None:
         self._id = texto_requerido(id, "id")
         self._laboratorio_id = texto_requerido(laboratorio_id, "laboratorio_id")
@@ -44,6 +48,7 @@ class Turno:
             raise DatoInvalido("Un turno empieza y termina el mismo día.")
         self._estado = de_tipo(estado, EstadoTurno, "estado")
         self._asignado_por = texto_requerido(asignado_por, "asignado_por")
+        self._entrada_real = entrada_real
 
     @property
     def id(self) -> str:
@@ -68,6 +73,10 @@ class Turno:
     @property
     def asignado_por(self) -> str:
         return self._asignado_por
+
+    @property
+    def entrada_real(self) -> datetime | None:
+        return self._entrada_real
 
     @property
     def vigente(self) -> bool:
@@ -96,6 +105,45 @@ class Turno:
                 f"El turno no puede pasar a sin asignar desde {self._estado}."
             )
         self._estado = EstadoTurno.SIN_ASIGNAR
+
+    def reasignar(self, nuevo_asistente_id: str) -> None:
+        """Aprueba un cambio de turno hacia otro asistente (CU-11)."""
+        if self._estado is not EstadoTurno.CONFIRMADO:
+            raise TransicionInvalida(
+                f"Solo se reasigna un turno confirmado (está {self._estado})."
+            )
+        self._asistente_id = texto_requerido(nuevo_asistente_id, "nuevo_asistente_id")
+
+    def registrar_entrada(self, ahora: datetime) -> None:
+        if self._estado is not EstadoTurno.CONFIRMADO:
+            raise TransicionInvalida(
+                f"Solo se marca entrada en un turno confirmado (está {self._estado})."
+            )
+        if self._entrada_real is not None:
+            raise TransicionInvalida("La entrada de este turno ya fue marcada.")
+        if ahora.date() != self._intervalo.inicio.date():
+            raise TransicionInvalida("La entrada debe marcarse el mismo día del turno.")
+        self._entrada_real = ahora
+
+    def registrar_salida(self, ahora: datetime) -> tuple[datetime, datetime]:
+        if self._estado is not EstadoTurno.CONFIRMADO:
+            raise TransicionInvalida(
+                f"Solo se marca salida en un turno confirmado (está {self._estado})."
+            )
+        if self._entrada_real is None:
+            raise TransicionInvalida("Debe marcar la entrada antes de marcar la salida.")
+        if ahora <= self._entrada_real:
+            raise DatoInvalido("La hora de salida debe ser posterior a la de entrada.")
+        if ahora.date() != self._entrada_real.date():
+            raise DatoInvalido("La entrada y la salida deben ser del mismo día.")
+        entrada = self._entrada_real
+        self._estado = EstadoTurno.CUBIERTO
+        return entrada, ahora
+
+    def marcar_no_cubierto(self) -> None:
+        if self._estado is not EstadoTurno.CONFIRMADO or self._entrada_real is not None:
+            raise TransicionInvalida("Solo pasa a no cubierto un turno confirmado sin entrada.")
+        self._estado = EstadoTurno.NO_CUBIERTO
 
     def _salir_de_pendiente(self, nuevo: EstadoTurno) -> None:
         if self._estado is not EstadoTurno.PENDIENTE_ACEPTACION:
