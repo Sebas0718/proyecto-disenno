@@ -168,7 +168,8 @@ function formularioReserva(ocupacion, desde, recargar) {
 
 function panelEstadoMaquinas(maquinas, recargar, refrescarAvisos) {
   return el("div", { style: "margin-top:1.25rem" },
-    el("h3", {}, "Reportar máquina (asistente)"),
+    el("h3", {}, "Reportar máquina (asistente de turno)"),
+    el("p", { clase: "ayuda" }, "Disponible mientras tenga un turno en curso en este laboratorio."),
     lista(maquinas, (m) =>
       el("li", { clase: "lista__item" },
         el("span", {}, el("strong", {}, m.codigo), " · ", m.en_servicio ? "En servicio" : "Fuera de servicio"),

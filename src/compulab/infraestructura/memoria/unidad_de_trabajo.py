@@ -176,6 +176,9 @@ class _RepositorioTurnos:
             and t.intervalo.fin <= ahora
         ]
 
+    def caidos(self, ahora: datetime) -> list[Turno]:
+        return [t for t in self._a.turnos.values() if t.se_cayo(ahora)]
+
 
 class _RepositorioReservas:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:

@@ -8,6 +8,7 @@ servicio.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from compulab.aplicacion.casos_uso.comun import existente, identificar
 from compulab.aplicacion.puertos import (
@@ -17,6 +18,7 @@ from compulab.aplicacion.puertos import (
     Reloj,
 )
 from compulab.dominio.comun.errores import NoAutorizado
+from compulab.dominio.comun.tiempo import IntervaloTiempo
 from compulab.dominio.reservas.laboratorio import EstadoMaquina
 
 
@@ -55,14 +57,20 @@ class CambiarEstadoMaquina:
             maquina = existente(
                 uow.maquinas.obtener(comando.maquina_id), f"la máquina {comando.maquina_id}"
             )
-            asistente = uow.asistentes.obtener(solicitante.id)
-            es_asistente_activo = asistente is not None and asistente.esta_activo
+            # RF-21: "el asistente de turno", es decir, quien tiene en este momento un
+            # turno confirmado en el laboratorio de la máquina.
+            este_minuto = IntervaloTiempo(ahora, ahora + timedelta(minutes=1))
+            es_asistente_de_turno = any(
+                t.asistente_id == solicitante.id and t.esta_en_curso(ahora)
+                for t in uow.turnos.del_laboratorio_en(maquina.laboratorio_id, este_minuto)
+            )
             if not (
-                es_asistente_activo or solicitante.puede_administrar_horario(maquina.laboratorio_id)
+                es_asistente_de_turno
+                or solicitante.puede_administrar_horario(maquina.laboratorio_id)
             ):
                 raise NoAutorizado(
-                    "Solo un asistente activo o un coordinador puede cambiar el estado "
-                    "de una máquina."
+                    "Solo el asistente de turno en ese laboratorio o un coordinador puede "
+                    "cambiar el estado de una máquina."
                 )
 
             if comando.en_servicio:

@@ -116,6 +116,10 @@ class RepositorioTurnos(Protocol):
 
     def confirmados_terminados(self, ahora: datetime) -> list[Turno]: ...
 
+    def caidos(self, ahora: datetime) -> list[Turno]:
+        """Confirmados sin entrada cuya tolerancia ya pasó (``Turno.se_cayo``)."""
+        ...
+
 
 class RepositorioReservas(Protocol):
     def siguiente_id(self) -> str: ...

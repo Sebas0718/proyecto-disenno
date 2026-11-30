@@ -236,7 +236,7 @@ def test_maquina_fuera_de_servicio_y_reporte_uso_via_api(cliente):
     estado = cliente.patch(
         "/api/maquinas/M-LAB-1-1/estado",
         json={"en_servicio": False},
-        headers=como("A1"),
+        headers=como("CL1"),  # el asistente solo puede mientras está de turno (RF-21)
     )
     assert estado.status_code == 200
     assert estado.json()["estado"] == "FUERA_DE_SERVICIO"
@@ -248,3 +248,11 @@ def test_maquina_fuera_de_servicio_y_reporte_uso_via_api(cliente):
     )
     assert reporte.status_code == 200
     assert reporte.json()["fuera_de_servicio"] >= 1
+
+
+def test_asistente_fuera_de_turno_recibe_403_al_marcar_maquina(cliente):
+    respuesta = cliente.patch(
+        "/api/maquinas/M-LAB-1-1/estado", json={"en_servicio": False}, headers=como("A1")
+    )
+    assert respuesta.status_code == 403
+    assert respuesta.json()["codigo"] == "E-NO-AUTORIZADO"

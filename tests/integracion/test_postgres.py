@@ -1,7 +1,7 @@
 """Los repositorios PostgreSQL guardan y leen lo mismo que el dominio espera, y
 las restricciones de la base protegen las invariantes aunque se salte el dominio."""
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 import psycopg
 import pytest
@@ -130,3 +130,19 @@ def test_lo_no_confirmado_se_revierte(con_demo):
         # sin confirmar()
     with con_demo() as uow:
         assert uow.turnos.obtener("TS-PENDIENTE").estado is EstadoTurno.PENDIENTE_ACEPTACION
+
+
+def test_consulta_de_turnos_caidos_respeta_los_15_minutos(con_demo):
+    inicio = datetime(2026, 11, 12, 5, 0)  # madrugada: no choca con la demo
+    with con_demo() as uow:
+        uow.turnos.agregar(
+            Turno(
+                "T-CAIDO", "LAB-1", "A-02",
+                IntervaloTiempo(inicio, inicio + timedelta(hours=1)),
+                EstadoTurno.CONFIRMADO, "CL-1",
+            )
+        )  # fmt: skip
+        uow.confirmar()
+    with con_demo() as uow:
+        assert "T-CAIDO" not in {t.id for t in uow.turnos.caidos(inicio + timedelta(minutes=14))}
+        assert "T-CAIDO" in {t.id for t in uow.turnos.caidos(inicio + timedelta(minutes=15))}

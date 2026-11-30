@@ -199,6 +199,7 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
         return {
             "estado": resultado.estado.value,
             "turnos_liberados": resultado.turnos_liberados,
+            "reservas_canceladas": resultado.reservas_canceladas,
         }
 
     @app.post("/api/asistentes/{asistente_id}/baja")
@@ -209,6 +210,7 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
         return {
             "estado": resultado.estado.value,
             "turnos_liberados": resultado.turnos_liberados,
+            "reservas_canceladas": resultado.reservas_canceladas,
         }
 
     @app.post("/api/turnos", status_code=201)

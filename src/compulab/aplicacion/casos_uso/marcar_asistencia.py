@@ -79,7 +79,12 @@ class MarcarSalida:
 
 
 class CerrarTurnosNoCubiertos:
-    """Tarea periódica (CU-13 / RF-16 / RF-20): marca NO_CUBIERTO y cancela reservas."""
+    """Tarea periódica (CU-13): vigila los turnos confirmados sin marca de entrada.
+
+    - RF-20: a los 15 minutos del inicio sin entrada, el turno "se cayó": se cancelan
+      las reservas de su franja y se avisa a cada estudiante.
+    - RF-16: si termina sin entrada, queda NO_CUBIERTO y se avisa al coordinador.
+    """
 
     def __init__(
         self,
@@ -109,7 +114,16 @@ class CerrarTurnosNoCubiertos:
                     reserva.cancelar()
                     uow.reservas.actualizar(reserva)
                     estudiantes_avisar.append((reserva.estudiante_id, turno.laboratorio_id))
-            if no_cubiertos:
+            # Los que siguen en curso pero ya se cayeron. Es idempotente: una reserva
+            # cancelada deja de estar ACTIVA y no se vuelve a avisar en la otra vuelta.
+            for turno in uow.turnos.caidos(ahora):
+                for reserva in uow.reservas.activas_en_laboratorio(
+                    turno.laboratorio_id, turno.intervalo
+                ):
+                    reserva.cancelar()
+                    uow.reservas.actualizar(reserva)
+                    estudiantes_avisar.append((reserva.estudiante_id, turno.laboratorio_id))
+            if no_cubiertos or estudiantes_avisar:
                 uow.confirmar()
 
         if no_cubiertos:
@@ -122,10 +136,10 @@ class CerrarTurnosNoCubiertos:
                             f"Turno no cubierto en {lab_id}",
                             f"El turno {franja} terminó sin marca de entrada.",
                         )
-            for est_id, lab_id in estudiantes_avisar:
-                self._notificador.notificar(
-                    est_id,
-                    f"Reserva cancelada en {lab_id}",
-                    "El turno del asistente no fue cubierto y su reserva fue cancelada.",
-                )
+        for est_id, lab_id in estudiantes_avisar:
+            self._notificador.notificar(
+                est_id,
+                f"Reserva cancelada en {lab_id}",
+                "El turno del asistente no fue cubierto y su reserva fue cancelada.",
+            )
         return len(no_cubiertos)

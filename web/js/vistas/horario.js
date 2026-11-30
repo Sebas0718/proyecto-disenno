@@ -183,7 +183,7 @@ function panelAsistentes(asistentes, recargar, refrescarAvisos) {
             );
             if (!ok) return;
             const r = await api.darDeBaja(a.id);
-            avisar("Asistente dado de baja", `Quedaron ${r.turnos_liberados} turnos futuros sin asignar.`);
+            avisar("Asistente dado de baja", `Quedaron ${r.turnos_liberados} turnos futuros sin asignar y se cancelaron ${r.reservas_canceladas} reservas de esas franjas.`);
             await refrescarAvisos();
             await recargar();
           }, { clase: "boton boton--peligro" })));

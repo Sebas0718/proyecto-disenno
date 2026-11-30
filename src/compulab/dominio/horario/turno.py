@@ -8,16 +8,23 @@ Máquina de estados (patrón State, versión simple con un Enum):
     PENDIENTE_ACEPTACION --aceptar(ahora)--> CONFIRMADO   (solo antes de que empiece)
     PENDIENTE_ACEPTACION --rechazar()-> RECHAZADO
     (se crea CONFIRMADO directamente si el bloque estaba en la disponibilidad)
+    CONFIRMADO --registrar_salida()--> CUBIERTO
+    CONFIRMADO --marcar_no_cubierto()--> NO_CUBIERTO   (terminó sin marca de entrada)
+    CONFIRMADO o PENDIENTE --marcar_sin_asignar()--> SIN_ASIGNAR   (renuncia o baja)
 """
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 from compulab.dominio.comun.errores import DatoInvalido, EnElPasado, TransicionInvalida
 from compulab.dominio.comun.tiempo import IntervaloTiempo
 from compulab.dominio.comun.validacion import de_tipo, texto_requerido
+
+# Si a los 15 minutos del inicio nadie marcó entrada, el turno "se cayó" (RF-20): la
+# misma tolerancia que tiene un estudiante para llegar a su reserva.
+TOLERANCIA_DE_ENTRADA = timedelta(minutes=15)
 
 
 class EstadoTurno(StrEnum):
@@ -104,6 +111,18 @@ class Turno:
 
     def rechazar(self) -> None:
         self._salir_de_pendiente(EstadoTurno.RECHAZADO)
+
+    def esta_en_curso(self, ahora: datetime) -> bool:
+        """Su asistente "está de turno": confirmado y dentro del horario (RF-21)."""
+        return self.confirmado and self._intervalo.inicio <= ahora < self._intervalo.fin
+
+    def se_cayo(self, ahora: datetime) -> bool:
+        """Pasó la tolerancia desde el inicio y nadie marcó entrada (RF-20)."""
+        return (
+            self.confirmado
+            and self._entrada_real is None
+            and ahora >= self._intervalo.inicio + TOLERANCIA_DE_ENTRADA
+        )
 
     def marcar_sin_asignar(self) -> None:
         """El asistente renunció o fue dado de baja: el turno futuro queda libre."""

@@ -32,7 +32,7 @@ from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes
 from compulab.dominio.horario.asistente import Asistente, Categoria, EstadoAsistente
 from compulab.dominio.horario.disponibilidad import BloqueDisponible, DiaSemana, Disponibilidad
 from compulab.dominio.horario.oferta import EstadoOferta, OfertaDeTurno
-from compulab.dominio.horario.turno import EstadoTurno, Turno
+from compulab.dominio.horario.turno import TOLERANCIA_DE_ENTRADA, EstadoTurno, Turno
 from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.liquidacion import LiquidacionAsistente
@@ -299,6 +299,14 @@ class RepositorioTurnosPostgres(_Base):
             "SELECT * FROM turno WHERE estado = 'CONFIRMADO' AND entrada_real IS NULL"
             " AND fin <= %s",
             (ahora,),
+        )
+        return [_turno(f) for f in filas]
+
+    def caidos(self, ahora: datetime) -> list[Turno]:
+        filas = self._todos(
+            "SELECT * FROM turno WHERE estado = 'CONFIRMADO' AND entrada_real IS NULL"
+            " AND inicio + %s <= %s",
+            (TOLERANCIA_DE_ENTRADA, ahora),
         )
         return [_turno(f) for f in filas]
 

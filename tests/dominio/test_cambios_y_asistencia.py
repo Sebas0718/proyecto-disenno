@@ -60,3 +60,30 @@ class TestMarcasDeTurno:
         t = Turno("T-1", "LAB-1", "A1", i, EstadoTurno.CONFIRMADO, "CL1")
         with pytest.raises(TransicionInvalida):
             t.registrar_salida(i.fin)
+
+
+class TestTurnoEnCursoYCaido:
+    """RF-21 ("el asistente de turno") y RF-20 ("si el turno se cae")."""
+
+    def _turno(self, estado: EstadoTurno = EstadoTurno.CONFIRMADO) -> Turno:
+        return Turno("T-1", "LAB-1", "A1", en(dia(0), 8, 12), estado, "CL1")
+
+    def test_en_curso_desde_el_inicio_hasta_antes_del_fin(self):
+        t = self._turno()
+        assert not t.esta_en_curso(t.intervalo.inicio - timedelta(minutes=1))
+        assert t.esta_en_curso(t.intervalo.inicio)
+        assert not t.esta_en_curso(t.intervalo.fin)
+
+    def test_un_pendiente_no_esta_en_curso(self):
+        t = self._turno(EstadoTurno.PENDIENTE_ACEPTACION)
+        assert not t.esta_en_curso(t.intervalo.inicio)
+
+    def test_se_cae_a_los_15_minutos_sin_entrada(self):
+        t = self._turno()
+        assert not t.se_cayo(t.intervalo.inicio + timedelta(minutes=14))
+        assert t.se_cayo(t.intervalo.inicio + timedelta(minutes=15))
+
+    def test_con_entrada_no_se_cae(self):
+        t = self._turno()
+        t.registrar_entrada(t.intervalo.inicio + timedelta(minutes=5))
+        assert not t.se_cayo(t.intervalo.inicio + timedelta(minutes=30))

@@ -32,6 +32,7 @@ class BajaAsistenteComando:
 class BajaAsistenteResultado:
     estado: EstadoAsistente
     turnos_liberados: int
+    reservas_canceladas: int = 0
 
 
 class BajaAsistente:
@@ -57,6 +58,7 @@ class BajaAsistente:
 
         ahora = self._reloj.ahora()
         liberados: list[tuple[str, str]] = []
+        reservas_canceladas: list[tuple[str, str, str]] = []
         with self._fabrica_uow() as uow:
             asistente = existente(
                 uow.asistentes.obtener(comando.asistente_id, bloquear=True),
@@ -73,12 +75,18 @@ class BajaAsistente:
                     continue
                 turno.marcar_sin_asignar()
                 uow.turnos.actualizar(turno)
-                liberados.append(
-                    (
-                        turno.laboratorio_id,
-                        f"{turno.intervalo.inicio:%d/%m %H:%M}–{turno.intervalo.fin:%H:%M}",
+                franja = f"{turno.intervalo.inicio:%d/%m %H:%M}–{turno.intervalo.fin:%H:%M}"
+                liberados.append((turno.laboratorio_id, franja))
+                # RF-20: sin su responsable el laboratorio ya no abre en esa franja, así
+                # que las reservas que había se cancelan y se avisa a quien reservó.
+                for reserva in uow.reservas.activas_en_laboratorio(
+                    turno.laboratorio_id, turno.intervalo
+                ):
+                    reserva.cancelar()
+                    uow.reservas.actualizar(reserva)
+                    reservas_canceladas.append(
+                        (reserva.estudiante_id, turno.laboratorio_id, franja)
                     )
-                )
             uow.confirmar()
 
         if liberados:
@@ -95,4 +103,12 @@ class BajaAsistente:
                     if u.rol is Rol.COORDINADOR_LABORATORIO and u.laboratorio_id == lab_id:
                         self._notificador.notificar(u.id, asunto, mensaje)
 
-        return BajaAsistenteResultado(asistente.estado, len(liberados))
+        for estudiante_id, lab_id, franja in reservas_canceladas:
+            self._notificador.notificar(
+                estudiante_id,
+                f"Reserva cancelada en {lab_id}",
+                f"El laboratorio no abrirá en la franja {franja}: el asistente "
+                "responsable ya no está. Su reserva fue cancelada.",
+            )
+
+        return BajaAsistenteResultado(asistente.estado, len(liberados), len(reservas_canceladas))

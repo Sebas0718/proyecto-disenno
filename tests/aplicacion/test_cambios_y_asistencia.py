@@ -139,3 +139,39 @@ def test_turno_sin_entrada_queda_no_cubierto_y_cancela_reservas(esc: Escenario):
     assert esc.almacen.reservas["R-1"].estado is EstadoReserva.CANCELADA
     assert any(dest == "CL1" for dest, _, _ in esc.notificador.enviados)
     assert any(dest == "E1" for dest, _, _ in esc.notificador.enviados)
+
+
+def _vigilar(esc: Escenario, hora: time) -> int:
+    esc.reloj.momento = datetime.combine(dia(0), hora)
+    caso = CerrarTurnosNoCubiertos(esc.fabrica, esc.directorio, esc.reloj, esc.notificador)
+    return caso.ejecutar()
+
+
+def test_a_los_15_minutos_sin_entrada_el_turno_se_cae_y_cancela_reservas(esc: Escenario):
+    """RF-20: no se espera a que termine el turno para avisar a quien reservó."""
+    turno = esc.con_turno(en(dia(0), 8, 12))
+    reserva = esc.con_reserva(en(dia(0), 10, 11))
+
+    assert _vigilar(esc, time(8, 14)) == 0
+    assert esc.almacen.reservas[reserva.id].estado is EstadoReserva.ACTIVA
+
+    assert _vigilar(esc, time(8, 15)) == 0  # todavía no termina: no es NO_CUBIERTO
+    assert esc.almacen.turnos[turno.id].estado is EstadoTurno.CONFIRMADO
+    assert esc.almacen.reservas[reserva.id].estado is EstadoReserva.CANCELADA
+    assert [dest for dest, _, _ in esc.notificador.enviados] == ["E1"]
+
+    _vigilar(esc, time(8, 16))  # la tarea corre cada minuto: no se repite el aviso
+    assert len(esc.notificador.enviados) == 1
+
+
+def test_si_el_asistente_marco_entrada_el_turno_no_se_cae(esc: Escenario):
+    turno = esc.con_turno(en(dia(0), 8, 12))
+    reserva = esc.con_reserva(en(dia(0), 10, 11))
+    esc.reloj.momento = datetime.combine(dia(0), time(8, 5))
+    MarcarEntrada(esc.fabrica, esc.directorio, esc.reloj).ejecutar(
+        MarcarAsistenciaComando("A1", turno.id)
+    )
+
+    _vigilar(esc, time(8, 30))
+    assert esc.almacen.reservas[reserva.id].estado is EstadoReserva.ACTIVA
+    assert esc.notificador.enviados == []

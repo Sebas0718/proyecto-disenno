@@ -9,6 +9,7 @@ from compulab.aplicacion.casos_uso.corregir_tope import CorregirTope, CorregirTo
 from compulab.dominio.comun.errores import NoAutorizado, NoEncontrado, TransicionInvalida
 from compulab.dominio.horario.asistente import EstadoAsistente
 from compulab.dominio.horario.turno import EstadoTurno
+from compulab.dominio.reservas.reserva import EstadoReserva
 from tests.dobles import Escenario, asistente, dia, en
 
 
@@ -92,3 +93,18 @@ class TestBajaAsistente:
 
         assert res.turnos_liberados == 0
         assert esc.notificador.enviados == []
+
+    def test_la_baja_cancela_las_reservas_de_las_franjas_liberadas(self, esc: Escenario):
+        """RF-20: sin su responsable el laboratorio no abre; se avisa a quien reservó."""
+        esc.con_turno(en(dia(0), 8, 12), estado=EstadoTurno.CONFIRMADO)
+        dentro = esc.con_reserva(en(dia(0), 9, 10))
+        fuera = esc.con_reserva(en(dia(0), 13, 14), estudiante_id="E2")
+        caso = BajaAsistente(esc.fabrica, esc.directorio, esc.reloj, esc.notificador)
+
+        res = caso.ejecutar(BajaAsistenteComando("SOP", "A1", es_renuncia=False))
+
+        assert res.reservas_canceladas == 1
+        assert esc.almacen.reservas[dentro.id].estado is EstadoReserva.CANCELADA
+        assert esc.almacen.reservas[fuera.id].estado is EstadoReserva.ACTIVA
+        assert any(dest == "E1" for dest, _, _ in esc.notificador.enviados)
+        assert not any(dest == "E2" for dest, _, _ in esc.notificador.enviados)

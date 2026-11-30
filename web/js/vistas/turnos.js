@@ -41,7 +41,7 @@ export async function mostrar(contenedor, contexto) {
     );
     if (!ok) return;
     const r = await api.renunciar(contexto.yo.id);
-    avisar("Renuncia registrada", `Quedaron ${r.turnos_liberados} turnos futuros sin asignar.`);
+    avisar("Renuncia registrada", `Quedaron ${r.turnos_liberados} turnos futuros sin asignar y se cancelaron ${r.reservas_canceladas} reservas de esas franjas.`);
     await contexto.refrescarAvisos();
     await recargar();
   }
