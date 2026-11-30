@@ -65,9 +65,7 @@ class ResolverPostulacion:
             uow.postulaciones.actualizar(postulacion)
             uow.confirmar()
 
-        asunto = (
-            "Postulación admitida" if comando.admitir else "Resultado de postulación"
-        )
+        asunto = "Postulación admitida" if comando.admitir else "Resultado de postulación"
         mensaje = (
             f"Fue admitido como asistente categoría {comando.categoria.value} "
             f"con tope de {comando.tope_horas_semanales} h semanales."

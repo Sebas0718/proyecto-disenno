@@ -127,17 +127,13 @@ class Turno:
     def marcar_sin_asignar(self) -> None:
         """El asistente renunció o fue dado de baja: el turno futuro queda libre."""
         if not self.vigente:
-            raise TransicionInvalida(
-                f"El turno no puede pasar a sin asignar desde {self._estado}."
-            )
+            raise TransicionInvalida(f"El turno no puede pasar a sin asignar desde {self._estado}.")
         self._estado = EstadoTurno.SIN_ASIGNAR
 
     def reasignar(self, nuevo_asistente_id: str) -> None:
         """Aprueba un cambio de turno hacia otro asistente (CU-11)."""
         if self._estado is not EstadoTurno.CONFIRMADO:
-            raise TransicionInvalida(
-                f"Solo se reasigna un turno confirmado (está {self._estado})."
-            )
+            raise TransicionInvalida(f"Solo se reasigna un turno confirmado (está {self._estado}).")
         self._asistente_id = texto_requerido(nuevo_asistente_id, "nuevo_asistente_id")
 
     def registrar_entrada(self, ahora: datetime) -> None:

@@ -245,9 +245,7 @@ class _RepositorioReservas:
             and _tocan(r.intervalo, periodo)
         ]
 
-    def activas_futuras_de_maquina(
-        self, maquina_id: str, ahora: datetime
-    ) -> list[Reserva]:
+    def activas_futuras_de_maquina(self, maquina_id: str, ahora: datetime) -> list[Reserva]:
         return [
             r
             for r in self._a.reservas.values()
@@ -345,13 +343,9 @@ class _RepositorioPostulaciones:
         return self._a.postulaciones.get(postulacion_id)
 
     def de_convocatoria(self, convocatoria_id: str) -> list[Postulacion]:
-        return [
-            p for p in self._a.postulaciones.values() if p.convocatoria_id == convocatoria_id
-        ]
+        return [p for p in self._a.postulaciones.values() if p.convocatoria_id == convocatoria_id]
 
-    def del_estudiante_en(
-        self, convocatoria_id: str, estudiante_id: str
-    ) -> Postulacion | None:
+    def del_estudiante_en(self, convocatoria_id: str, estudiante_id: str) -> Postulacion | None:
         for p in self._a.postulaciones.values():
             if p.convocatoria_id == convocatoria_id and p.estudiante_id == estudiante_id:
                 return p

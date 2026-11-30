@@ -398,9 +398,7 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
 
     @app.get("/api/laboratorios/{laboratorio_id}/ofertas")
     def ofertas_del_laboratorio(laboratorio_id: str, usuario: Solicitante) -> list[dict[str, Any]]:
-        return [
-            oferta_json(o, nombres) for o in consultas.ofertas_del_laboratorio(laboratorio_id)
-        ]
+        return [oferta_json(o, nombres) for o in consultas.ofertas_del_laboratorio(laboratorio_id)]
 
     @app.post("/api/turnos/{turno_id}/oferta", status_code=201)
     def ofrecer_turno(turno_id: str, usuario: Solicitante) -> dict[str, Any]:
@@ -455,9 +453,7 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
         }
 
     @app.get("/api/laboratorios/{laboratorio_id}/reporte-uso")
-    def reporte_uso(
-        laboratorio_id: str, fecha: date, usuario: Solicitante
-    ) -> dict[str, Any]:
+    def reporte_uso(laboratorio_id: str, fecha: date, usuario: Solicitante) -> dict[str, Any]:
         return reporte_uso_json(
             consultas.reporte_uso_maquinas(usuario, laboratorio_id, SemanaISO.de(fecha))
         )

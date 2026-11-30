@@ -394,12 +394,9 @@ class RepositorioReservasPostgres(_Base):
         )
         return [_reserva(f) for f in filas]
 
-    def activas_futuras_de_maquina(
-        self, maquina_id: str, ahora: datetime
-    ) -> list[Reserva]:
+    def activas_futuras_de_maquina(self, maquina_id: str, ahora: datetime) -> list[Reserva]:
         filas = self._todos(
-            "SELECT * FROM reserva WHERE maquina_id = %s AND estado = 'ACTIVA'"
-            " AND fin > %s",
+            "SELECT * FROM reserva WHERE maquina_id = %s AND estado = 'ACTIVA' AND fin > %s",
             (maquina_id, ahora),
         )
         return [_reserva(f) for f in filas]
@@ -666,9 +663,7 @@ class RepositorioPostulacionesPostgres(_Base):
             )
         )
 
-    def del_estudiante_en(
-        self, convocatoria_id: str, estudiante_id: str
-    ) -> Postulacion | None:
+    def del_estudiante_en(self, convocatoria_id: str, estudiante_id: str) -> Postulacion | None:
         fila = self._uno(
             "SELECT * FROM postulacion WHERE convocatoria_id = %s AND estudiante_id = %s",
             (convocatoria_id, estudiante_id),
@@ -767,8 +762,7 @@ class RepositorioOfertasPostgres(_Base):
 
     def publicadas(self) -> list[OfertaDeTurno]:
         return [
-            _oferta(f)
-            for f in self._todos("SELECT * FROM oferta_turno WHERE estado = 'PUBLICADA'")
+            _oferta(f) for f in self._todos("SELECT * FROM oferta_turno WHERE estado = 'PUBLICADA'")
         ]
 
     def agregar(self, oferta: OfertaDeTurno) -> None:
