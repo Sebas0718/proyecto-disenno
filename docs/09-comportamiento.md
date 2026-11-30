@@ -165,16 +165,19 @@ stateDiagram-v2
     PENDIENTE_ACEPTACION --> CONFIRMADO: aceptar(ahora) [el asistente del turno, activo, antes de que empiece]
     PENDIENTE_ACEPTACION --> RECHAZADO: rechazar() [solo el asistente] / avisar al coordinador
     RECHAZADO --> [*]
-    CONFIRMADO --> SIN_CUBRIR: asistente renuncia o es dado de baja / avisar al coordinador, cancelar reservas (CU-06, diseño)
-    PENDIENTE_ACEPTACION --> SIN_CUBRIR: asistente renuncia o es dado de baja (CU-06, diseño)
-    SIN_CUBRIR --> [*]: el coordinador asigna la franja a otra persona (turno nuevo, CU-07)
-    CONFIRMADO --> NO_CUBIERTO: nadie marcó entrada / avisar al coordinador, cancelar reservas (CU-13, diseño)
-    CONFIRMADO --> CUBIERTO: hubo entrada y salida (CU-13, diseño)
+    CONFIRMADO --> SIN_ASIGNAR: marcar_sin_asignar() · renuncia o baja (CU-06) / avisar al coordinador, cancelar reservas
+    PENDIENTE_ACEPTACION --> SIN_ASIGNAR: marcar_sin_asignar() · renuncia o baja (CU-06)
+    SIN_ASIGNAR --> [*]: el coordinador asigna la franja a otra persona (turno nuevo, CU-07)
+    CONFIRMADO --> CONFIRMADO: reasignar() · cambio de turno aprobado (CU-11)
+    CONFIRMADO --> CUBIERTO: registrar_salida() [hubo entrada] / crea la Asistencia (CU-13)
+    CONFIRMADO --> NO_CUBIERTO: marcar_no_cubierto() [terminó sin entrada] / avisar al coordinador (CU-13)
+    CUBIERTO --> [*]
+    NO_CUBIERTO --> [*]
 ```
 
-Implementados: PENDIENTE_ACEPTACION, CONFIRMADO y RECHAZADO. Los demás estados
-pertenecen a casos de uso diseñados pero no programados. SIN_CUBRIR es el turno "sin
-asignar" de CU-14: conserva quién lo tenía, pero ya no abre el laboratorio (I-16).
+- **SIN_ASIGNAR** es el turno "sin asignar" de CU-14: conserva quién lo tenía, pero ya no abre el laboratorio ni ocupa el tiempo del asistente (I-16). Por eso las restricciones `EXCLUDE` de la base ignoran los turnos RECHAZADO y SIN_ASIGNAR.
+- **Turno caído (I-17)** no es un estado. Si a los 15 minutos del inicio un turno CONFIRMADO no tiene entrada (`se_cayo(ahora)`), la tarea periódica cancela las reservas de su franja y avisa a cada estudiante. El turno sigue CONFIRMADO: si el asistente llega tarde, todavía puede marcar entrada; si no llega, al terminar pasa a NO_CUBIERTO.
+- **Asistente de turno (I-18):** `esta_en_curso(ahora)` es verdadero mientras el turno está CONFIRMADO y `inicio ≤ ahora < fin`. Es lo que se pide para marcar una máquina fuera de servicio (CU-17).
 
 ## 9.6 Estados · Reserva
 
@@ -204,12 +207,12 @@ stateDiagram-v2
       FUERA_DE_SERVICIO --> EN_SERVICIO: marcar_reparada()
     }
     state OfertaDeTurno {
-      [*] --> PUBLICADA: ofrecer (CU-09)
-      PUBLICADA --> TOMADA: tomar (CU-10, el primero)
-      PUBLICADA --> RETIRADA: retirar (quien ofreció)
-      PUBLICADA --> VENCIDA: 24 h antes del turno
-      TOMADA --> APROBADA: aprobar [sin traslape y dentro del tope]
-      TOMADA --> RECHAZADA: rechazar (sin razón)
+      [*] --> PUBLICADA: ofrecer (CU-09) [turno propio, confirmado y futuro; una oferta activa por turno]
+      PUBLICADA --> TOMADA: tomar (CU-10) [asistente activo, no quien la ofreció, hasta 24 h antes]
+      PUBLICADA --> RETIRADA: retirar [solo quien la ofreció]
+      PUBLICADA --> VENCIDA: vencer · 24 h antes del turno (tarea periódica, CU-12)
+      TOMADA --> APROBADA: aprobar (CU-11) [candidato activo, sin traslape y dentro del tope] / reasignar el turno
+      TOMADA --> RECHAZADA: rechazar (CU-11, sin razón)
     }
 ```
 
@@ -218,21 +221,24 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     state Convocatoria {
-      [*] --> ABIERTA: abrir (CU-01) [no hay otra abierta ese semestre]
-      ABIERTA --> CERRADA: llega la fecha de cierre o el coordinador la cierra
+      [*] --> ABIERTA: abrir (CU-01) [no hay otra abierta dentro de su fecha]
+      ABIERTA --> CERRADA: cerrar() · al abrir la siguiente, si ya pasó su fecha de cierre
       CERRADA --> [*]
     }
     state Postulacion {
-      [*] --> RECIBIDA: postularse (CU-02) [convocatoria ABIERTA]
-      RECIBIDA --> EN_ENTREVISTA: citar (CU-03)
-      RECIBIDA --> RECHAZADA: rechazar (CU-04)
-      EN_ENTREVISTA --> ADMITIDA: admitir con categoría y tope (CU-04) / crea Asistente ACTIVO
-      EN_ENTREVISTA --> RECHAZADA: rechazar (CU-04)
+      [*] --> PENDIENTE: postularse (CU-02) [convocatoria abierta en la fecha; una por estudiante]
+      PENDIENTE --> ENTREVISTADA: registrar_entrevista (CU-03)
+      PENDIENTE --> ADMITIDA: admitir (CU-04)
+      PENDIENTE --> RECHAZADA: rechazar (CU-04)
+      ENTREVISTADA --> ADMITIDA: admitir con categoría y tope (CU-04) / crea Asistente ACTIVO
+      ENTREVISTADA --> RECHAZADA: rechazar (CU-04)
       ADMITIDA --> [*]
-      RECHAZADA --> [*]: puede postularse otra vez el semestre siguiente
+      RECHAZADA --> [*]: puede postularse otra vez en la convocatoria siguiente
     }
 ```
 
-La `OfertaDeTurno` está diseñada pero no implementada. Al aprobarla se **reutiliza**
-la `PoliticaDeAsignacion` con las reglas `SinTraslapes` y `DentroDelTopeSemanal`
-(ver [10-patrones.md](10-patrones.md)).
+Pasada su fecha de cierre, una convocatoria **ya no recibe postulaciones** aunque siga
+ABIERTA (`esta_abierta_en(fecha)`); pasa a CERRADA cuando se abre la siguiente. Al aprobar
+una oferta, `ResolverCambioTurno` **reutiliza** las reglas `AsistenteDebeEstarActivo`,
+`SinTraslapes` y `DentroDelTopeSemanal` de la política de asignación (ver
+[10-patrones.md](10-patrones.md)).

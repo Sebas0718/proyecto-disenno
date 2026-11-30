@@ -19,10 +19,30 @@ from compulab.dominio.comun.errores import NoAutorizado
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes, SemanaISO
 from compulab.dominio.comun.usuario import Rol, Usuario
 from compulab.dominio.horario.asistente import Asistente
-from compulab.dominio.horario.turno import Turno
+from compulab.dominio.horario.oferta import OfertaDeTurno
+from compulab.dominio.horario.turno import EstadoTurno, Turno
 from compulab.dominio.pagos.cierre import CierreMensual
+from compulab.dominio.pagos.tarifario import Tarifario
+from compulab.dominio.reclutamiento.convocatoria import Convocatoria
+from compulab.dominio.reclutamiento.postulacion import Postulacion
 from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
-from compulab.dominio.reservas.reserva import Reserva
+from compulab.dominio.reservas.reserva import EstadoReserva, Reserva
+
+
+@dataclass(frozen=True, slots=True)
+class UsoMaquina:
+    maquina: Maquina
+    minutos_reservados: int
+    minutos_usados: int
+
+
+@dataclass(frozen=True, slots=True)
+class ReporteUsoLaboratorio:
+    laboratorio: Laboratorio
+    semana: SemanaISO
+    en_servicio: int
+    fuera_de_servicio: int
+    maquinas: tuple[UsoMaquina, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,3 +149,77 @@ class Consultas:
         _exigir_soporte(solicitante)
         with self._fabrica_uow() as uow:
             return uow.cierres.obtener(mes)
+
+    def tarifarios(self, solicitante: Usuario) -> list[Tarifario]:
+        if not solicitante.puede_configurar_tarifas():
+            raise NoAutorizado("Solo la Coordinación de Soporte consulta los tarifarios.")
+        with self._fabrica_uow() as uow:
+            return sorted(uow.tarifarios.todos(), key=lambda t: t.vigente_desde, reverse=True)
+
+    def convocatorias(self) -> list[Convocatoria]:
+        with self._fabrica_uow() as uow:
+            return sorted(uow.convocatorias.listar(), key=lambda c: c.fecha_apertura, reverse=True)
+
+    def postulaciones_de_convocatoria(
+        self, solicitante: Usuario, convocatoria_id: str
+    ) -> list[Postulacion]:
+        if not solicitante.puede_administrar_reclutamiento():
+            raise NoAutorizado("Solo la Coordinación de Soporte revisa las postulaciones.")
+        with self._fabrica_uow() as uow:
+            existente(
+                uow.convocatorias.obtener(convocatoria_id),
+                f"la convocatoria {convocatoria_id}",
+            )
+            return uow.postulaciones.de_convocatoria(convocatoria_id)
+
+    def mis_postulaciones(self, estudiante_id: str) -> list[Postulacion]:
+        with self._fabrica_uow() as uow:
+            return uow.postulaciones.del_estudiante(estudiante_id)
+
+    def ofertas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]:
+        with self._fabrica_uow() as uow:
+            return uow.ofertas.activas_del_laboratorio(laboratorio_id)
+
+    def turnos_sin_cubrir(
+        self, solicitante: Usuario, laboratorio_id: str, semana: SemanaISO
+    ) -> list[Turno]:
+        """CU-14: turnos sin asignar o no cubiertos de una semana."""
+        if not solicitante.puede_administrar_horario(laboratorio_id):
+            raise NoAutorizado("Solo puede consultar turnos sin cubrir de su laboratorio.")
+        with self._fabrica_uow() as uow:
+            existente(uow.laboratorios.obtener(laboratorio_id), f"el laboratorio {laboratorio_id}")
+            turnos = uow.turnos.del_laboratorio_en(laboratorio_id, semana.intervalo)
+        return sorted(
+            (t for t in turnos if t.estado in (EstadoTurno.SIN_ASIGNAR, EstadoTurno.NO_CUBIERTO)),
+            key=lambda t: t.intervalo.inicio,
+        )
+
+    def reporte_uso_maquinas(
+        self, solicitante: Usuario, laboratorio_id: str, semana: SemanaISO
+    ) -> ReporteUsoLaboratorio:
+        """CU-18: reporte por laboratorio y semana de máquinas fuera de servicio y uso."""
+        if not solicitante.puede_administrar_horario(laboratorio_id):
+            raise NoAutorizado("Solo los coordinadores consultan el reporte de uso.")
+        with self._fabrica_uow() as uow:
+            lab = existente(
+                uow.laboratorios.obtener(laboratorio_id), f"el laboratorio {laboratorio_id}"
+            )
+            maquinas = sorted(uow.maquinas.del_laboratorio(laboratorio_id), key=_por_codigo)
+            detalle: list[UsoMaquina] = []
+            for m in maquinas:
+                reservas = uow.reservas.de_maquina_en(m.id, semana.intervalo)
+                reservados = sum(
+                    r.intervalo.minutos for r in reservas if r.cuenta_para_el_limite_semanal
+                )
+                usados = sum(
+                    r.intervalo.minutos for r in reservas if r.estado is EstadoReserva.EN_USO
+                )
+                detalle.append(UsoMaquina(m, reservados, usados))
+        en_servicio = sum(1 for m in maquinas if m.en_servicio)
+        return ReporteUsoLaboratorio(
+            laboratorio=lab,
+            semana=semana,
+            en_servicio=en_servicio,
+            fuera_de_servicio=len(maquinas) - en_servicio,
+            maquinas=tuple(detalle),
+        )

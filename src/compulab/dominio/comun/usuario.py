@@ -66,6 +66,18 @@ class Usuario:
     def puede_cerrar_mes(self) -> bool:
         return self._rol is Rol.COORDINADOR_SOPORTE
 
+    def puede_configurar_tarifas(self) -> bool:
+        return self._rol is Rol.COORDINADOR_SOPORTE
+
+    def puede_corregir_tope(self) -> bool:
+        return self._rol is Rol.COORDINADOR_SOPORTE
+
+    def puede_dar_de_baja(self) -> bool:
+        return self._rol is Rol.COORDINADOR_SOPORTE
+
+    def puede_administrar_reclutamiento(self) -> bool:
+        return self._rol is Rol.COORDINADOR_SOPORTE
+
     def __eq__(self, otro: object) -> bool:
         return isinstance(otro, Usuario) and otro._id == self._id
 

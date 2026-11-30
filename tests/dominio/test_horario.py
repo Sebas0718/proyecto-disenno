@@ -108,6 +108,15 @@ class TestTurno:
         t.rechazar()
         assert not t.vigente
 
+    def test_marcar_sin_asignar_deja_de_estar_vigente_y_no_abre(self):
+        t = Turno("T", "LAB-1", "A1", en(dia(0), 8, 10), EstadoTurno.CONFIRMADO, "CL1")
+        t.marcar_sin_asignar()
+        assert t.estado is EstadoTurno.SIN_ASIGNAR
+        assert not t.vigente
+        assert not t.confirmado
+        with pytest.raises(TransicionInvalida):
+            t.marcar_sin_asignar()
+
 
 class TestPolitica:
     def solicitud(self, **cambios) -> SolicitudDeAsignacion:

@@ -13,21 +13,36 @@
 
 1. **Horario** (coordinadores, CU-07):
    - semana de lunes a domingo, con navegación anterior / hoy / siguiente;
-   - formulario de asignación con **pistas en vivo**.
-2. **Mis turnos** (asistente, CU-08): primero los pendientes, con botones Aceptar y Rechazar; abajo, los próximos turnos confirmados.
+   - formulario de asignación con **pistas en vivo**;
+   - turnos sin asignar y no cubiertos de la semana (CU-14);
+   - cambios de turno pendientes, con Aprobar y Rechazar (CU-11);
+   - reporte de uso de las máquinas (CU-18);
+   - para el coordinador de soporte, administrar asistentes: corregir tope y dar de baja (CU-05, CU-06).
+2. **Mis turnos** (asistente, CU-08):
+   - primero los pendientes, con botones Aceptar y Rechazar;
+   - los próximos turnos confirmados, con **Marcar entrada / Marcar salida** el día del turno (CU-13) y **Ofrecer** (CU-09);
+   - las ofertas de otros asistentes para tomar (CU-10) y las propias para retirar (CU-12);
+   - renunciar (CU-06), con confirmación.
 3. **Reservar máquina** (estudiantes, CU-15):
    - laboratorio y fecha;
    - franjas abiertas;
    - cuadrícula de máquinas con su ocupación;
    - formulario de hora y duración;
-   - "Mis reservas", con el botón **"Ya llegué"** el día de la reserva (CU-16b).
-4. **Cierre de mes** (coordinador de soporte, CU-19):
+   - "Mis reservas", con el botón **"Ya llegué"** el día de la reserva (CU-16b);
+   - para el asistente de turno, reportar una máquina fuera de servicio o reparada (CU-17).
+4. **Reclutamiento** (CU-01 a CU-04):
+   - el coordinador de soporte abre la convocatoria, revisa las postulaciones, registra la entrevista y admite (con categoría y tope) o rechaza;
+   - el estudiante se postula declarando laboratorios y bloques de disponibilidad, y ve el estado de su postulación.
+5. **Cierre de mes** (coordinador de soporte, CU-19 y CU-20):
    - selección del mes;
    - confirmación;
    - tabla de liquidaciones con alertas;
-   - historial y descarga del CSV.
+   - historial y descarga del CSV;
+   - tarifas y recargo vigentes, y registro de un tarifario nuevo (CU-20).
 
-Capturas del prototipo funcionando (con los datos de demostración, ADR-0016). Las de
+Capturas del prototipo funcionando (con los datos de demostración, ADR-0016). Muestran
+las pantallas del núcleo; las secciones agregadas con los casos de uso breves siguen el
+mismo sistema visual (14.4). Las de
 coordinadores se tomaron en pantalla de computadora (1280 px) y las de asistente y
 estudiante en tamaño de celular (390 px), que es como las usa cada uno.
 

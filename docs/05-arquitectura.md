@@ -121,12 +121,17 @@ flowchart TB
 src/compulab/
   dominio/            ← no importa nada de afuera (FF-1 y FF-2)
     comun/            IntervaloTiempo, SemanaISO, Mes, Dinero, Usuario, errores
-    horario/          Asistente, Disponibilidad, Turno, PoliticaDeAsignacion
+    horario/          Asistente, Disponibilidad, Turno, PoliticaDeAsignacion, OfertaDeTurno
+    reclutamiento/    Convocatoria, Postulacion, Entrevista
     reservas/         Laboratorio, Maquina, Reserva, PoliticaDeReserva
     pagos/            Tarifario, Asistencia, PoliticaDeRecargo, LiquidadorMensual, CierreMensual
   aplicacion/
     puertos.py        Protocols: repositorios, UnidadDeTrabajo, Reloj, Notificador, ExportadorPlanilla, Directorio
-    casos_uso/        AsignarTurno, ResponderTurnoPendiente, ReservarMaquina, LiberarReservasNoPresentadas, CerrarMes
+    casos_uso/        núcleo: AsignarTurno, ResponderTurnoPendiente, ReservarMaquina, RegistrarLlegada,
+                      LiberarReservasNoPresentadas, CerrarMes; breves: AbrirConvocatoria, Postularse,
+                      RegistrarEntrevista, ResolverPostulacion, CorregirTope, BajaAsistente, OfrecerTurno,
+                      TomarOferta, RetirarOferta, VencerOfertas, ResolverCambioTurno, MarcarEntrada,
+                      MarcarSalida, CerrarTurnosNoCubiertos, CambiarEstadoMaquina, ConfigurarTarifario
     consultas.py      lecturas para las pantallas (sin reglas)
   infraestructura/
     memoria/          repositorios y unidad de trabajo en memoria (también son dobles de prueba)

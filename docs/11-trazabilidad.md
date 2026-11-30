@@ -22,9 +22,14 @@ Pruebas: `A/` = `tests/aplicacion/`, `D/` = `tests/dominio/`, `I/` = `tests/inte
 | RF-23 Cerrar el mes | CU-19 · CO-03 PC1 a PC5 | `CerrarMes`, `LiquidadorMensual`, `RecargoNocturnoOFinDeSemana`, `CatalogoDeTarifas` | `A/test_cerrar_mes.py::test_pc1_*` a `test_pc5_*` (9 pruebas) |
 | RF-24 Archivo Becas | CU-19 PC7 | `ExportadorPlanilla`, `ExportadorCsvBecas`, `contenido_csv` | `test_pc7_*`; `tests/api/test_api.py::test_cerrar_mes_y_descargar_el_csv` |
 | RF-25 Mes inmutable | CU-19 PC6, ext. 3b; constancia en CU-22 (diseño) | `CierreMensual` (sin métodos que lo modifiquen), PK `(anio, mes)`, triggers de UPDATE, DELETE, TRUNCATE e INSERT tardío | `test_pc6_*`, `test_ext_3b_*`; `I/…::test_cerrar_mes_y_el_cierre_es_inmutable_en_la_base` |
-| RF-26 Tarifas cambiantes | CU-20 (diseño), usado en CU-19 | `Tarifario`, `CatalogoDeTarifas.vigente_en` | `test_pc5_si_el_tarifario_cambia_a_mitad_de_mes_*`, `test_ext_5b_*`; `D/test_pagos.py::TestTarifario` |
+| RF-26 Tarifas cambiantes | CU-20, usado en CU-19 | `Tarifario`, `CatalogoDeTarifas.vigente_en`, `ConfigurarTarifario` | `test_pc5_si_el_tarifario_cambia_a_mitad_de_mes_*`, `test_ext_5b_*`; `D/test_pagos.py::TestTarifario`; `A/test_tarifarios.py`; `test_soporte_configura_y_consulta_tarifarios` |
 | RF-27 Identificarse | CU-21 | `DirectorioInstitucional`, `identificar()` | `test_precondicion_solicitante_desconocido_en_el_directorio`; `test_sin_identificarse_responde_401` |
-| RF-01 a RF-06, RF-13 a RF-17, RF-20 a RF-22 | CU-01 a CU-06, CU-09 a CU-14, CU-17, CU-18, CU-22 | Diseñados (sección 2.6, diagramas de estado 9.5 a 9.8; clases en 8.7) | No implementados (fuera del mínimo exigido) |
+| RF-01 a RF-04 Reclutamiento | CU-01 a CU-04 | `Convocatoria`, `Postulacion`, `AbrirConvocatoria`, `Postularse`, `RegistrarEntrevista`, `ResolverPostulacion` | `D/test_reclutamiento.py`; `A/test_reclutamiento.py`; `test_flujo_reclutamiento_via_api` |
+| RF-05, RF-06 Tope y bajas | CU-05, CU-06 | `CorregirTope`, `BajaAsistente`, `Turno.marcar_sin_asignar` | `A/test_baja_y_tope.py` (`test_asistente_renuncia_y_libera_turnos_futuros`…); `test_soporte_corrige_tope_y_da_de_baja_asistente` |
+| RF-13 a RF-17 Cambios y asistencia | CU-09 a CU-14 | `OfertaDeTurno`, `OfrecerTurno`, `TomarOferta`, `RetirarOferta`, `VencerOfertas`, `ResolverCambioTurno`, `MarcarEntrada`, `MarcarSalida`, `CerrarTurnosNoCubiertos`, `Consultas.turnos_sin_cubrir` | `D/test_cambios_y_asistencia.py`; `A/test_cambios_y_asistencia.py`; `test_oferta_y_cambio_de_turno_via_api` |
+| RF-20 Turno caído: cancelar reservas y avisar | CU-06, CU-13 (I-17) | `Turno.se_cayo`, `RepositorioTurnos.caidos`, `CerrarTurnosNoCubiertos`, `BajaAsistente` | `test_a_los_15_minutos_sin_entrada_el_turno_se_cae_y_cancela_reservas`, `test_si_el_asistente_marco_entrada_el_turno_no_se_cae`, `test_la_baja_cancela_las_reservas_de_las_franjas_liberadas`; `D/…::TestTurnoEnCursoYCaido`; `I/…::test_consulta_de_turnos_caidos_respeta_los_15_minutos` |
+| RF-21, RF-22 Máquinas y reporte | CU-17 (I-18), CU-18 | `Maquina.marcar_fuera_de_servicio`, `Turno.esta_en_curso`, `CambiarEstadoMaquina`, `Consultas.reporte_uso_maquinas` | `A/test_maquinas_y_reportes.py` (`test_asistente_de_turno_marca_*`, `test_asistente_sin_turno_en_curso_no_puede_cambiar_estado`, `test_asistente_de_turno_en_otro_laboratorio_no_puede`); `test_maquina_fuera_de_servicio_y_reporte_uso_via_api`, `test_asistente_fuera_de_turno_recibe_403_al_marcar_maquina` |
+| RF-25 Constancia de corrección | CU-22 | Diseñado (sección 2.6; clases en 8.7) | No implementado (fuera del mínimo exigido) |
 
 ## 11.2 Contratos → pruebas (verificación del requisito "una por poscondición y por extensión")
 
@@ -111,7 +116,7 @@ menos una prueba de la tabla.
 | AC-05 Integridad | Restricciones EXCLUDE, `FOR UPDATE`, unidad de trabajo | `tests/integracion/test_postgres.py` |
 | AC-06 Usabilidad móvil | Mobile-first, botones de 44 px, una columna | `web/css/estilos.css`; [14-ux-ui.md](14-ux-ui.md) |
 | AC-07 Seguridad | Permisos en el dominio verificados en el servidor | `Usuario.puede_*`; pruebas `test_ext_4b_*`, `test_ext_2a_*`, `tests/api/test_api.py` |
-| AC-08 Testabilidad | Hexagonal, dobles, FF-1, FF-2 | `uv run pytest` → 179 pruebas en ~1,5 s (más 7 de integración con `-m integracion`); `tests/aptitud/` |
+| AC-08 Testabilidad | Hexagonal, dobles, FF-1, FF-2 | `uv run pytest` → 236 pruebas en ~4 s (más 8 de integración con `-m integracion`); `tests/aptitud/` |
 
 ## 11.4 Interpretaciones → ADR → prueba
 
@@ -128,4 +133,6 @@ menos una prueba de la tabla.
 | I-12 Solo un turno confirmado abre el laboratorio | 0010 | `test_ext_7a_un_turno_pendiente_no_abre_el_laboratorio` |
 | I-14 Mismo día | 0008 | `D/test_horario.py::test_empieza_y_termina_el_mismo_dia`, `D/test_reservas.py::test_no_cruza_la_medianoche`, `D/test_pagos.py::test_las_marcas_son_del_dia_del_turno` |
 | I-15 El estudiante registra su llegada | 0010 | `test_cu16b_si_llega_a_tiempo_la_reserva_queda_en_uso_y_no_se_libera` |
-| I-16 Turno sin cubrir | 0008 | Diseño (CU-06, CU-14); sin código todavía |
+| I-16 Turno sin asignar | 0008 | `test_asistente_renuncia_y_libera_turnos_futuros` |
+| I-17 Turno caído a los 15 minutos | 0008 | `test_a_los_15_minutos_sin_entrada_el_turno_se_cae_y_cancela_reservas`; `D/…::test_se_cae_a_los_15_minutos_sin_entrada` |
+| I-18 Asistente de turno | 0008 | `test_asistente_de_turno_en_otro_laboratorio_no_puede`; `D/…::test_en_curso_desde_el_inicio_hasta_antes_del_fin` |

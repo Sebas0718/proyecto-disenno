@@ -44,8 +44,8 @@ Para cada patrón: **qué problema resuelve aquí**, **dónde está** en el cód
 - **Diferencia con los datos:** el **porcentaje** es un dato del `Tarifario` (ADR-0006); la **regla** de cuándo aplica es la estrategia.
 
 ### State (con enumeración)
-- **Problema:** `Turno` y `Reserva` tienen ciclos de vida con transiciones prohibidas: aceptar un turno ya rechazado, o liberar una reserva en uso.
-- **Dónde:** `EstadoTurno` y `EstadoReserva`, con métodos que validan la transición (`aceptar()`, `liberar_por_ausencia()`) y lanzan `E-TRANSICION-INVALIDA`. Los diagramas están en [09-comportamiento.md](09-comportamiento.md).
+- **Problema:** `Turno`, `Reserva`, `OfertaDeTurno`, `Convocatoria` y `Postulacion` tienen ciclos de vida con transiciones prohibidas: aceptar un turno ya rechazado, liberar una reserva en uso o aprobar una oferta que nadie tomó.
+- **Dónde:** `EstadoTurno`, `EstadoReserva`, `EstadoOferta`, `EstadoConvocatoria` y `EstadoPostulacion`, con métodos que validan la transición (`aceptar()`, `registrar_salida()`, `liberar_por_ausencia()`, `tomar()`, `admitir()`) y lanzan `E-TRANSICION-INVALIDA`. Los diagramas están en [09-comportamiento.md](09-comportamiento.md).
 - **Por qué un enum y no una clase por estado (State clásico):** hay pocas transiciones y cada estado tiene poco comportamiento. Una clase por estado sería más código sin más claridad. Si crecieran, se migra.
 
 ### Repository
