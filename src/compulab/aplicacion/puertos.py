@@ -25,6 +25,8 @@ from compulab.dominio.horario.turno import Turno
 from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
+from compulab.dominio.reclutamiento.convocatoria import Convocatoria
+from compulab.dominio.reclutamiento.postulacion import Postulacion
 from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
 from compulab.dominio.reservas.reserva import Reserva
 
@@ -154,6 +156,38 @@ class RepositorioCierres(Protocol):
     def listar(self) -> list[CierreMensual]: ...
 
 
+class RepositorioConvocatorias(Protocol):
+    def siguiente_id(self) -> str: ...
+
+    def obtener(self, convocatoria_id: str) -> Convocatoria | None: ...
+
+    def abierta(self) -> Convocatoria | None: ...
+
+    def listar(self) -> list[Convocatoria]: ...
+
+    def agregar(self, convocatoria: Convocatoria) -> None: ...
+
+    def actualizar(self, convocatoria: Convocatoria) -> None: ...
+
+
+class RepositorioPostulaciones(Protocol):
+    def siguiente_id(self) -> str: ...
+
+    def obtener(self, postulacion_id: str) -> Postulacion | None: ...
+
+    def de_convocatoria(self, convocatoria_id: str) -> list[Postulacion]: ...
+
+    def del_estudiante_en(
+        self, convocatoria_id: str, estudiante_id: str
+    ) -> Postulacion | None: ...
+
+    def del_estudiante(self, estudiante_id: str) -> list[Postulacion]: ...
+
+    def agregar(self, postulacion: Postulacion) -> None: ...
+
+    def actualizar(self, postulacion: Postulacion) -> None: ...
+
+
 # --- Unidad de trabajo ---------------------------------------------------------------
 
 
@@ -179,6 +213,8 @@ class UnidadDeTrabajo(Protocol):
     asistencias: RepositorioAsistencias
     tarifarios: RepositorioTarifarios
     cierres: RepositorioCierres
+    convocatorias: RepositorioConvocatorias
+    postulaciones: RepositorioPostulaciones
 
     def __enter__(self) -> Self: ...
 

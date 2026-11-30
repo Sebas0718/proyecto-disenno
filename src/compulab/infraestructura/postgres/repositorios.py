@@ -25,6 +25,7 @@ from compulab.dominio.comun.errores import (
     LaboratorioYaCubierto,
     MaquinaOcupada,
     MesYaCerrado,
+    PostulacionDuplicada,
     TraslapeDeTurno,
 )
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes
@@ -35,6 +36,8 @@ from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.liquidacion import LiquidacionAsistente
 from compulab.dominio.pagos.tarifario import Tarifario
+from compulab.dominio.reclutamiento.convocatoria import Convocatoria, EstadoConvocatoria
+from compulab.dominio.reclutamiento.postulacion import Entrevista, EstadoPostulacion, Postulacion
 from compulab.dominio.reservas.laboratorio import EstadoMaquina, Laboratorio, Maquina
 from compulab.dominio.reservas.reserva import TOLERANCIA_DE_LLEGADA, EstadoReserva, Reserva
 
@@ -58,6 +61,10 @@ RESTRICCIONES: dict[str, tuple[type[ErrorDeDominio], str]] = {
     "tarifario_sin_vigencias_traslapadas": (
         DatoInvalido,
         "Las vigencias del tarifario se traslapan con otro existente.",
+    ),
+    "postulacion_convocatoria_estudiante_key": (
+        PostulacionDuplicada,
+        "Ya registró una postulación en esta convocatoria.",
     ),
 }
 
@@ -186,9 +193,22 @@ class RepositorioAsistentesPostgres(_Base):
 
     def actualizar(self, asistente: Asistente) -> None:
         self._c.execute(
-            "UPDATE asistente SET tope_horas_semanales = %s, estado = %s WHERE id = %s",
-            (asistente.tope_horas_semanales, asistente.estado.value, asistente.id),
+            "UPDATE asistente SET categoria = %s, tope_horas_semanales = %s, estado = %s"
+            " WHERE id = %s",
+            (
+                asistente.categoria.value,
+                asistente.tope_horas_semanales,
+                asistente.estado.value,
+                asistente.id,
+            ),
         )
+        self._c.execute("DELETE FROM bloque_disponible WHERE asistente_id = %s", (asistente.id,))
+        for b in asistente.disponibilidad.bloques:
+            self._c.execute(
+                "INSERT INTO bloque_disponible (asistente_id, dia_semana, hora_inicio, hora_fin)"
+                " VALUES (%s, %s, %s, %s)",
+                (asistente.id, int(b.dia), b.hora_inicio, b.hora_fin),
+            )
 
 
 # --- Turnos ----------------------------------------------------------------------------
@@ -478,3 +498,172 @@ class RepositorioCierresPostgres(_Base):
 
     def listar(self) -> list[CierreMensual]:
         return self._armar(self._todos("SELECT * FROM cierre_mensual ORDER BY anio, mes"))
+
+
+# --- Reclutamiento -----------------------------------------------------------------------------
+
+
+def _convocatoria(f: Fila) -> Convocatoria:
+    return Convocatoria(
+        f["id"],
+        f["semestre"],
+        f["fecha_apertura"],
+        f["fecha_cierre"],
+        EstadoConvocatoria(f["estado"]),
+    )
+
+
+class RepositorioConvocatoriasPostgres(_Base):
+    def siguiente_id(self) -> str:
+        fila = self._uno("SELECT 'CONV-' || nextval('convocatoria_numero') AS id")
+        assert fila is not None
+        return fila["id"]
+
+    def obtener(self, convocatoria_id: str) -> Convocatoria | None:
+        fila = self._uno("SELECT * FROM convocatoria WHERE id = %s", (convocatoria_id,))
+        return _convocatoria(fila) if fila else None
+
+    def abierta(self) -> Convocatoria | None:
+        fila = self._uno(
+            "SELECT * FROM convocatoria WHERE estado = 'ABIERTA'"
+            " ORDER BY fecha_apertura DESC LIMIT 1"
+        )
+        return _convocatoria(fila) if fila else None
+
+    def listar(self) -> list[Convocatoria]:
+        return [
+            _convocatoria(f)
+            for f in self._todos("SELECT * FROM convocatoria ORDER BY fecha_apertura DESC")
+        ]
+
+    def agregar(self, convocatoria: Convocatoria) -> None:
+        self._c.execute(
+            "INSERT INTO convocatoria (id, semestre, fecha_apertura, fecha_cierre, estado)"
+            " VALUES (%s, %s, %s, %s, %s)",
+            (
+                convocatoria.id,
+                convocatoria.semestre,
+                convocatoria.fecha_apertura,
+                convocatoria.fecha_cierre,
+                convocatoria.estado.value,
+            ),
+        )
+
+    def actualizar(self, convocatoria: Convocatoria) -> None:
+        self._c.execute(
+            "UPDATE convocatoria SET estado = %s WHERE id = %s",
+            (convocatoria.estado.value, convocatoria.id),
+        )
+
+
+class RepositorioPostulacionesPostgres(_Base):
+    def siguiente_id(self) -> str:
+        fila = self._uno("SELECT 'POST-' || nextval('postulacion_numero') AS id")
+        assert fila is not None
+        return fila["id"]
+
+    def _armar(self, filas: list[Fila]) -> list[Postulacion]:
+        if not filas:
+            return []
+        ids = [f["id"] for f in filas]
+        labs: dict[str, list[str]] = defaultdict(list)
+        for fl in self._todos(
+            "SELECT * FROM postulacion_laboratorio WHERE postulacion_id = ANY(%s)", (ids,)
+        ):
+            labs[fl["postulacion_id"]].append(fl["laboratorio_id"])
+        bloques: dict[str, list[BloqueDisponible]] = defaultdict(list)
+        for fb in self._todos(
+            "SELECT * FROM postulacion_bloque WHERE postulacion_id = ANY(%s)", (ids,)
+        ):
+            bloques[fb["postulacion_id"]].append(
+                BloqueDisponible(DiaSemana(fb["dia_semana"]), fb["hora_inicio"], fb["hora_fin"])
+            )
+        resultado = []
+        for f in filas:
+            entrevista = (
+                Entrevista(f["entrevistador_id"], f["entrevista_fecha"], f["entrevista_res"])
+                if f["entrevistador_id"] is not None
+                else None
+            )
+            resultado.append(
+                Postulacion(
+                    id=f["id"],
+                    convocatoria_id=f["convocatoria_id"],
+                    estudiante_id=f["estudiante_id"],
+                    nombre_estudiante=f["nombre_estudiante"],
+                    laboratorios_ids=labs[f["id"]],
+                    disponibilidad=Disponibilidad(bloques[f["id"]]),
+                    estado=EstadoPostulacion(f["estado"]),
+                    entrevista=entrevista,
+                )
+            )
+        return resultado
+
+    def obtener(self, postulacion_id: str) -> Postulacion | None:
+        fila = self._uno("SELECT * FROM postulacion WHERE id = %s", (postulacion_id,))
+        return self._armar([fila])[0] if fila else None
+
+    def de_convocatoria(self, convocatoria_id: str) -> list[Postulacion]:
+        return self._armar(
+            self._todos(
+                "SELECT * FROM postulacion WHERE convocatoria_id = %s ORDER BY id",
+                (convocatoria_id,),
+            )
+        )
+
+    def del_estudiante_en(
+        self, convocatoria_id: str, estudiante_id: str
+    ) -> Postulacion | None:
+        fila = self._uno(
+            "SELECT * FROM postulacion WHERE convocatoria_id = %s AND estudiante_id = %s",
+            (convocatoria_id, estudiante_id),
+        )
+        return self._armar([fila])[0] if fila else None
+
+    def del_estudiante(self, estudiante_id: str) -> list[Postulacion]:
+        return self._armar(
+            self._todos(
+                "SELECT * FROM postulacion WHERE estudiante_id = %s ORDER BY id DESC",
+                (estudiante_id,),
+            )
+        )
+
+    def agregar(self, postulacion: Postulacion) -> None:
+        with _traducir_restricciones():
+            self._c.execute(
+                "INSERT INTO postulacion (id, convocatoria_id, estudiante_id, nombre_estudiante,"
+                " estado) VALUES (%s, %s, %s, %s, %s)",
+                (
+                    postulacion.id,
+                    postulacion.convocatoria_id,
+                    postulacion.estudiante_id,
+                    postulacion.nombre_estudiante,
+                    postulacion.estado.value,
+                ),
+            )
+        for lab_id in postulacion.laboratorios_ids:
+            self._c.execute(
+                "INSERT INTO postulacion_laboratorio (postulacion_id, laboratorio_id)"
+                " VALUES (%s, %s)",
+                (postulacion.id, lab_id),
+            )
+        for b in postulacion.disponibilidad.bloques:
+            self._c.execute(
+                "INSERT INTO postulacion_bloque (postulacion_id, dia_semana, hora_inicio,"
+                " hora_fin) VALUES (%s, %s, %s, %s)",
+                (postulacion.id, int(b.dia), b.hora_inicio, b.hora_fin),
+            )
+
+    def actualizar(self, postulacion: Postulacion) -> None:
+        e = postulacion.entrevista
+        self._c.execute(
+            "UPDATE postulacion SET estado = %s, entrevistador_id = %s, entrevista_fecha = %s,"
+            " entrevista_res = %s WHERE id = %s",
+            (
+                postulacion.estado.value,
+                e.entrevistador_id if e else None,
+                e.fecha if e else None,
+                e.resultado if e else None,
+                postulacion.id,
+            ),
+        )

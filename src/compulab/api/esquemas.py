@@ -20,6 +20,8 @@ from compulab.dominio.horario.asistente import Categoria
 from compulab.dominio.horario.turno import Turno
 from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
+from compulab.dominio.reclutamiento.convocatoria import Convocatoria
+from compulab.dominio.reclutamiento.postulacion import Postulacion
 from compulab.dominio.reservas.reserva import Reserva
 
 # --- Entrada -----------------------------------------------------------------------
@@ -58,6 +60,32 @@ class ConfigurarTarifarioEntrada(BaseModel):
     tarifa_a: Decimal
     tarifa_b: Decimal
     porcentaje_recargo: Decimal
+
+
+class AbrirConvocatoriaEntrada(BaseModel):
+    semestre: str = Field(min_length=1)
+    fecha_cierre: date
+
+
+class BloqueEntrada(BaseModel):
+    dia: int
+    hora_inicio: time
+    hora_fin: time
+
+
+class PostularseEntrada(BaseModel):
+    laboratorios_ids: list[str]
+    bloques: list[BloqueEntrada]
+
+
+class RegistrarEntrevistaEntrada(BaseModel):
+    resultado: str = Field(min_length=1)
+
+
+class ResolverPostulacionEntrada(BaseModel):
+    admitir: bool
+    categoria: Categoria | None = None
+    tope_horas_semanales: Decimal | None = None
 
 
 # --- Salida ------------------------------------------------------------------------
@@ -177,4 +205,43 @@ def tarifario_json(tarifario: Tarifario) -> dict[str, Any]:
         "tarifa_a": f"{tarifario.tarifa_de(Categoria.A).monto:.2f}",
         "tarifa_b": f"{tarifario.tarifa_de(Categoria.B).monto:.2f}",
         "porcentaje_recargo": f"{tarifario.porcentaje_recargo:.2f}",
+    }
+
+
+def convocatoria_json(c: Convocatoria, hoy: date) -> dict[str, Any]:
+    return {
+        "id": c.id,
+        "semestre": c.semestre,
+        "fecha_apertura": c.fecha_apertura.isoformat(),
+        "fecha_cierre": c.fecha_cierre.isoformat(),
+        "estado": c.estado.value,
+        "abierta": c.esta_abierta_en(hoy),
+    }
+
+
+def postulacion_json(p: Postulacion) -> dict[str, Any]:
+    return {
+        "id": p.id,
+        "convocatoria_id": p.convocatoria_id,
+        "estudiante_id": p.estudiante_id,
+        "nombre_estudiante": p.nombre_estudiante,
+        "laboratorios_ids": list(p.laboratorios_ids),
+        "disponibilidad": [
+            {
+                "dia": int(b.dia),
+                "hora_inicio": b.hora_inicio.isoformat("minutes"),
+                "hora_fin": b.hora_fin.isoformat("minutes"),
+            }
+            for b in p.disponibilidad.bloques
+        ],
+        "estado": p.estado.value,
+        "entrevista": (
+            {
+                "entrevistador_id": p.entrevista.entrevistador_id,
+                "fecha": p.entrevista.fecha.isoformat(),
+                "resultado": p.entrevista.resultado,
+            }
+            if p.entrevista
+            else None
+        ),
     }

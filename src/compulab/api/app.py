@@ -24,26 +24,36 @@ from fastapi.staticfiles import StaticFiles
 
 from compulab.api.composicion import Contenedor, contenedor_desde_entorno
 from compulab.api.esquemas import (
+    AbrirConvocatoriaEntrada,
     AsignarTurnoEntrada,
     CerrarMesEntrada,
     ConfigurarTarifarioEntrada,
     CorregirTopeEntrada,
+    PostularseEntrada,
+    RegistrarEntrevistaEntrada,
     ReservarMaquinaEntrada,
+    ResolverPostulacionEntrada,
     RespuestaTurnoEntrada,
     carga_json,
     cierre_json,
+    convocatoria_json,
     ocupacion_json,
+    postulacion_json,
     reserva_json,
     tarifario_json,
     turno_json,
     usuario_json,
 )
+from compulab.aplicacion.casos_uso.abrir_convocatoria import AbrirConvocatoriaComando
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurnoComando
 from compulab.aplicacion.casos_uso.baja_asistente import BajaAsistenteComando
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMesComando
 from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifarioComando
 from compulab.aplicacion.casos_uso.corregir_tope import CorregirTopeComando
+from compulab.aplicacion.casos_uso.postularse import PostularseComando
+from compulab.aplicacion.casos_uso.registrar_entrevista import RegistrarEntrevistaComando
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquinaComando
+from compulab.aplicacion.casos_uso.resolver_postulacion import ResolverPostulacionComando
 from compulab.aplicacion.casos_uso.responder_turno import ResponderTurnoComando
 from compulab.dominio.comun.errores import (
     DatoInvalido,
@@ -54,6 +64,7 @@ from compulab.dominio.comun.errores import (
 )
 from compulab.dominio.comun.tiempo import Mes, SemanaISO
 from compulab.dominio.comun.usuario import Usuario
+from compulab.dominio.horario.disponibilidad import BloqueDisponible, DiaSemana
 from compulab.infraestructura.exportador_csv import contenido_csv, nombre_de_archivo
 
 registro = logging.getLogger("compulab.api")
@@ -286,6 +297,74 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
             )
         )
         return tarifario_json(tarifario)
+
+    # --- Reclutamiento (CU-01 a CU-04) ---------------------------------------------
+    @app.get("/api/convocatorias")
+    def convocatorias(usuario: Solicitante) -> list[dict[str, Any]]:
+        hoy = contenedor.reloj.ahora().date()
+        return [convocatoria_json(c, hoy) for c in consultas.convocatorias()]
+
+    @app.post("/api/convocatorias", status_code=201)
+    def abrir_convocatoria(
+        entrada: AbrirConvocatoriaEntrada, usuario: Solicitante
+    ) -> dict[str, Any]:
+        c = contenedor.abrir_convocatoria.ejecutar(
+            AbrirConvocatoriaComando(usuario.id, entrada.semestre, entrada.fecha_cierre)
+        )
+        return convocatoria_json(c, contenedor.reloj.ahora().date())
+
+    @app.get("/api/convocatorias/{convocatoria_id}/postulaciones")
+    def postulaciones(convocatoria_id: str, usuario: Solicitante) -> list[dict[str, Any]]:
+        return [
+            postulacion_json(p)
+            for p in consultas.postulaciones_de_convocatoria(usuario, convocatoria_id)
+        ]
+
+    @app.post("/api/convocatorias/{convocatoria_id}/postulaciones", status_code=201)
+    def postularse(
+        convocatoria_id: str, entrada: PostularseEntrada, usuario: Solicitante
+    ) -> dict[str, Any]:
+        bloques: list[BloqueDisponible] = []
+        for b in entrada.bloques:
+            try:
+                dia_sem = DiaSemana(b.dia)
+            except ValueError as err:
+                raise DatoInvalido(f"Día de la semana inválido: {b.dia}.") from err
+            bloques.append(BloqueDisponible(dia_sem, b.hora_inicio, b.hora_fin))
+        p = contenedor.postularse.ejecutar(
+            PostularseComando(
+                usuario.id, convocatoria_id, tuple(entrada.laboratorios_ids), tuple(bloques)
+            )
+        )
+        return postulacion_json(p)
+
+    @app.get("/api/mis-postulaciones")
+    def mis_postulaciones(usuario: Solicitante) -> list[dict[str, Any]]:
+        return [postulacion_json(p) for p in consultas.mis_postulaciones(usuario.id)]
+
+    @app.post("/api/postulaciones/{postulacion_id}/entrevista")
+    def registrar_entrevista(
+        postulacion_id: str, entrada: RegistrarEntrevistaEntrada, usuario: Solicitante
+    ) -> dict[str, Any]:
+        p = contenedor.registrar_entrevista.ejecutar(
+            RegistrarEntrevistaComando(usuario.id, postulacion_id, entrada.resultado)
+        )
+        return postulacion_json(p)
+
+    @app.post("/api/postulaciones/{postulacion_id}/resolucion")
+    def resolver_postulacion(
+        postulacion_id: str, entrada: ResolverPostulacionEntrada, usuario: Solicitante
+    ) -> dict[str, str]:
+        estado = contenedor.resolver_postulacion.ejecutar(
+            ResolverPostulacionComando(
+                usuario.id,
+                postulacion_id,
+                entrada.admitir,
+                entrada.categoria,
+                entrada.tope_horas_semanales,
+            )
+        )
+        return {"estado": estado.value}
 
     if CARPETA_WEB.is_dir():
         app.mount("/", StaticFiles(directory=CARPETA_WEB, html=True), name="web")

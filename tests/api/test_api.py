@@ -130,3 +130,40 @@ def test_soporte_configura_y_consulta_tarifarios(cliente):
     lista = cliente.get("/api/tarifarios", headers=como("SOP"))
     assert lista.status_code == 200
     assert any(t["vigente_desde"] == "2025-01-01" for t in lista.json())
+
+
+def test_flujo_reclutamiento_via_api(cliente):
+    conv = cliente.post(
+        "/api/convocatorias",
+        json={"semestre": "2027-I", "fecha_cierre": "2027-02-01"},
+        headers=como("SOP"),
+    )
+    assert conv.status_code == 201
+    conv_id = conv.json()["id"]
+
+    post = cliente.post(
+        f"/api/convocatorias/{conv_id}/postulaciones",
+        json={
+            "laboratorios_ids": ["LAB-1"],
+            "bloques": [{"dia": 0, "hora_inicio": "08:00", "hora_fin": "12:00"}],
+        },
+        headers=como("E1"),
+    )
+    assert post.status_code == 201
+    post_id = post.json()["id"]
+
+    ent = cliente.post(
+        f"/api/postulaciones/{post_id}/entrevista",
+        json={"resultado": "Aprobada"},
+        headers=como("SOP"),
+    )
+    assert ent.status_code == 200
+    assert ent.json()["estado"] == "ENTREVISTADA"
+
+    res = cliente.post(
+        f"/api/postulaciones/{post_id}/resolucion",
+        json={"admitir": True, "categoria": "A", "tope_horas_semanales": 12},
+        headers=como("SOP"),
+    )
+    assert res.status_code == 200
+    assert res.json()["estado"] == "ADMITIDA"

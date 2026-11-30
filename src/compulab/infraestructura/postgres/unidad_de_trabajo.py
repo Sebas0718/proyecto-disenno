@@ -22,8 +22,10 @@ from compulab.infraestructura.postgres.repositorios import (
     RepositorioAsistenciasPostgres,
     RepositorioAsistentesPostgres,
     RepositorioCierresPostgres,
+    RepositorioConvocatoriasPostgres,
     RepositorioLaboratoriosPostgres,
     RepositorioMaquinasPostgres,
+    RepositorioPostulacionesPostgres,
     RepositorioReservasPostgres,
     RepositorioTarifariosPostgres,
     RepositorioTurnosPostgres,
@@ -48,6 +50,8 @@ class UnidadDeTrabajoPostgres:
         self.asistencias = RepositorioAsistenciasPostgres(conexion)
         self.tarifarios = RepositorioTarifariosPostgres(conexion)
         self.cierres = RepositorioCierresPostgres(conexion)
+        self.convocatorias = RepositorioConvocatoriasPostgres(conexion)
+        self.postulaciones = RepositorioPostulacionesPostgres(conexion)
         return self
 
     def __exit__(

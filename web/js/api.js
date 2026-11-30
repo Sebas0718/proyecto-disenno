@@ -63,4 +63,11 @@ export const api = {
   archivoBecas: (anio, mes) => pedir("GET", `/cierres/${anio}/${mes}/archivo`),
   tarifarios: () => pedir("GET", "/tarifarios"),
   crearTarifario: (datos) => pedir("POST", "/tarifarios", datos),
+  convocatorias: () => pedir("GET", "/convocatorias"),
+  abrirConvocatoria: (datos) => pedir("POST", "/convocatorias", datos),
+  postulaciones: (convId) => pedir("GET", `/convocatorias/${convId}/postulaciones`),
+  postularse: (convId, datos) => pedir("POST", `/convocatorias/${convId}/postulaciones`, datos),
+  misPostulaciones: () => pedir("GET", "/mis-postulaciones"),
+  registrarEntrevista: (postId, resultado) => pedir("POST", `/postulaciones/${postId}/entrevista`, { resultado }),
+  resolverPostulacion: (postId, datos) => pedir("POST", `/postulaciones/${postId}/resolucion`, datos),
 };

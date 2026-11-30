@@ -32,6 +32,8 @@ from compulab.dominio.horario.turno import EstadoTurno, Turno
 from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
+from compulab.dominio.reclutamiento.convocatoria import Convocatoria, EstadoConvocatoria
+from compulab.dominio.reclutamiento.postulacion import Postulacion
 from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
 from compulab.dominio.reservas.reserva import EstadoReserva, Reserva
 
@@ -48,6 +50,8 @@ class AlmacenEnMemoria:
     asistencias: dict[str, Asistencia] = field(default_factory=dict)
     tarifarios: dict[str, Tarifario] = field(default_factory=dict)
     cierres: dict[Mes, CierreMensual] = field(default_factory=dict)
+    convocatorias: dict[str, Convocatoria] = field(default_factory=dict)
+    postulaciones: dict[str, Postulacion] = field(default_factory=dict)
     contadores: dict[str, int] = field(default_factory=dict)
 
     def siguiente_id(self, prefijo: str) -> str:
@@ -256,6 +260,65 @@ class _RepositorioCierres:
         return list(self._a.cierres.values())
 
 
+class _RepositorioConvocatorias:
+    def __init__(self, almacen: AlmacenEnMemoria) -> None:
+        self._a = almacen
+
+    def siguiente_id(self) -> str:
+        return self._a.siguiente_id("CONV")
+
+    def obtener(self, convocatoria_id: str) -> Convocatoria | None:
+        return self._a.convocatorias.get(convocatoria_id)
+
+    def abierta(self) -> Convocatoria | None:
+        for c in self._a.convocatorias.values():
+            if c.estado is EstadoConvocatoria.ABIERTA:
+                return c
+        return None
+
+    def listar(self) -> list[Convocatoria]:
+        return list(self._a.convocatorias.values())
+
+    def agregar(self, convocatoria: Convocatoria) -> None:
+        self._a.convocatorias[convocatoria.id] = convocatoria
+
+    def actualizar(self, convocatoria: Convocatoria) -> None:
+        self._a.convocatorias[convocatoria.id] = convocatoria
+
+
+class _RepositorioPostulaciones:
+    def __init__(self, almacen: AlmacenEnMemoria) -> None:
+        self._a = almacen
+
+    def siguiente_id(self) -> str:
+        return self._a.siguiente_id("POST")
+
+    def obtener(self, postulacion_id: str) -> Postulacion | None:
+        return self._a.postulaciones.get(postulacion_id)
+
+    def de_convocatoria(self, convocatoria_id: str) -> list[Postulacion]:
+        return [
+            p for p in self._a.postulaciones.values() if p.convocatoria_id == convocatoria_id
+        ]
+
+    def del_estudiante_en(
+        self, convocatoria_id: str, estudiante_id: str
+    ) -> Postulacion | None:
+        for p in self._a.postulaciones.values():
+            if p.convocatoria_id == convocatoria_id and p.estudiante_id == estudiante_id:
+                return p
+        return None
+
+    def del_estudiante(self, estudiante_id: str) -> list[Postulacion]:
+        return [p for p in self._a.postulaciones.values() if p.estudiante_id == estudiante_id]
+
+    def agregar(self, postulacion: Postulacion) -> None:
+        self._a.postulaciones[postulacion.id] = postulacion
+
+    def actualizar(self, postulacion: Postulacion) -> None:
+        self._a.postulaciones[postulacion.id] = postulacion
+
+
 class UnidadDeTrabajoEnMemoria:
     def __init__(self, almacen: AlmacenEnMemoria) -> None:
         self._almacen = almacen
@@ -272,6 +335,8 @@ class UnidadDeTrabajoEnMemoria:
         self.asistencias = _RepositorioAsistencias(self._copia)
         self.tarifarios = _RepositorioTarifarios(self._copia)
         self.cierres = _RepositorioCierres(self._copia)
+        self.convocatorias = _RepositorioConvocatorias(self._copia)
+        self.postulaciones = _RepositorioPostulaciones(self._copia)
         return self
 
     def __exit__(

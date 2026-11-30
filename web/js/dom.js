@@ -86,6 +86,12 @@ const ESTADOS = {
   EN_USO: ["En uso", "exito"],
   LIBERADA: ["Liberada por ausencia", "peligro"],
   CANCELADA: ["Cancelada", "peligro"],
+  ABIERTA: ["Abierta", "exito"],
+  CERRADA: ["Cerrada", "peligro"],
+  PENDIENTE: ["Pendiente", "aviso"],
+  ENTREVISTADA: ["Entrevistada", "aviso"],
+  ADMITIDA: ["Admitida", "exito"],
+  RECHAZADA: ["Rechazada", "peligro"],
 };
 
 // El ícono refuerza el color, pero el estado siempre se lee en el texto (WCAG 1.4.1).

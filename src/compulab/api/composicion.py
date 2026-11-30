@@ -17,13 +17,17 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from compulab.aplicacion.casos_uso.abrir_convocatoria import AbrirConvocatoria
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurno
 from compulab.aplicacion.casos_uso.baja_asistente import BajaAsistente
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMes
 from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifario
 from compulab.aplicacion.casos_uso.corregir_tope import CorregirTope
 from compulab.aplicacion.casos_uso.liberar_reservas import LiberarReservasNoPresentadas
+from compulab.aplicacion.casos_uso.postularse import Postularse
+from compulab.aplicacion.casos_uso.registrar_entrevista import RegistrarEntrevista
 from compulab.aplicacion.casos_uso.reservar_maquina import ReservarMaquina
+from compulab.aplicacion.casos_uso.resolver_postulacion import ResolverPostulacion
 from compulab.aplicacion.casos_uso.responder_turno import ResponderTurnoPendiente
 from compulab.aplicacion.consultas import Consultas
 from compulab.aplicacion.puertos import FabricaDeUnidadDeTrabajo, Reloj
@@ -53,6 +57,10 @@ class Contenedor:
     corregir_tope: CorregirTope
     baja_asistente: BajaAsistente
     configurar_tarifario: ConfigurarTarifario
+    abrir_convocatoria: AbrirConvocatoria
+    postularse: Postularse
+    registrar_entrevista: RegistrarEntrevista
+    resolver_postulacion: ResolverPostulacion
 
 
 def construir_contenedor(
@@ -78,6 +86,10 @@ def construir_contenedor(
         corregir_tope=CorregirTope(fabrica_uow, directorio),
         baja_asistente=BajaAsistente(fabrica_uow, directorio, reloj, notificador),
         configurar_tarifario=ConfigurarTarifario(fabrica_uow, directorio),
+        abrir_convocatoria=AbrirConvocatoria(fabrica_uow, directorio, reloj),
+        postularse=Postularse(fabrica_uow, directorio, reloj),
+        registrar_entrevista=RegistrarEntrevista(fabrica_uow, directorio, reloj),
+        resolver_postulacion=ResolverPostulacion(fabrica_uow, directorio, notificador),
     )
 
 

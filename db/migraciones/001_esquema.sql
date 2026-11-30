@@ -178,3 +178,46 @@ CREATE TRIGGER cierre_mensual_inmutable
 CREATE TRIGGER liquidacion_inmutable
     BEFORE UPDATE OR DELETE ON liquidacion
     FOR EACH ROW EXECUTE FUNCTION impedir_modificar_mes_cerrado();
+
+-- --------------------------------------------------------------------------
+-- Reclutamiento (CU-01 a CU-04)
+-- --------------------------------------------------------------------------
+CREATE SEQUENCE convocatoria_numero;
+
+CREATE TABLE convocatoria (
+    id              text PRIMARY KEY,
+    semestre        text NOT NULL,
+    fecha_apertura  date NOT NULL,
+    fecha_cierre    date NOT NULL,
+    estado          text NOT NULL CHECK (estado IN ('ABIERTA', 'CERRADA')),
+    CHECK (fecha_cierre >= fecha_apertura)
+);
+
+CREATE SEQUENCE postulacion_numero;
+
+CREATE TABLE postulacion (
+    id                text PRIMARY KEY,
+    convocatoria_id   text NOT NULL REFERENCES convocatoria (id),
+    estudiante_id     text NOT NULL,
+    nombre_estudiante text NOT NULL,
+    estado            text NOT NULL CHECK (estado IN ('PENDIENTE', 'ENTREVISTADA', 'ADMITIDA', 'RECHAZADA')),
+    entrevistador_id  text,
+    entrevista_fecha  timestamp,
+    entrevista_res    text,
+    CONSTRAINT postulacion_convocatoria_estudiante_key UNIQUE (convocatoria_id, estudiante_id)
+);
+
+CREATE TABLE postulacion_laboratorio (
+    postulacion_id  text NOT NULL REFERENCES postulacion (id) ON DELETE CASCADE,
+    laboratorio_id  text NOT NULL REFERENCES laboratorio (id),
+    PRIMARY KEY (postulacion_id, laboratorio_id)
+);
+
+CREATE TABLE postulacion_bloque (
+    postulacion_id  text NOT NULL REFERENCES postulacion (id) ON DELETE CASCADE,
+    dia_semana      smallint NOT NULL CHECK (dia_semana BETWEEN 0 AND 6),
+    hora_inicio     time NOT NULL,
+    hora_fin        time NOT NULL,
+    CHECK (hora_fin > hora_inicio),
+    PRIMARY KEY (postulacion_id, dia_semana, hora_inicio)
+);

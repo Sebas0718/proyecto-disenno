@@ -117,3 +117,18 @@ class MesYaCerrado(ReglaDeNegocioViolada):
 
 class SinTarifarioVigente(ReglaDeNegocioViolada):
     codigo = "E-SIN-TARIFARIO"
+
+
+# --- Reclutamiento -------------------------------------------------------------
+
+
+class ConvocatoriaYaAbierta(ReglaDeNegocioViolada):
+    codigo = "E-CONVOCATORIA-ABIERTA"
+
+
+class ConvocatoriaCerrada(ReglaDeNegocioViolada):
+    codigo = "E-CONVOCATORIA-CERRADA"
+
+
+class PostulacionDuplicada(ReglaDeNegocioViolada):
+    codigo = "E-POSTULACION-DUPLICADA"

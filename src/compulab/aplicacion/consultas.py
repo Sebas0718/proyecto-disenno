@@ -22,6 +22,8 @@ from compulab.dominio.horario.asistente import Asistente
 from compulab.dominio.horario.turno import Turno
 from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
+from compulab.dominio.reclutamiento.convocatoria import Convocatoria
+from compulab.dominio.reclutamiento.postulacion import Postulacion
 from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
 from compulab.dominio.reservas.reserva import Reserva
 
@@ -136,3 +138,23 @@ class Consultas:
             raise NoAutorizado("Solo la Coordinación de Soporte consulta los tarifarios.")
         with self._fabrica_uow() as uow:
             return sorted(uow.tarifarios.todos(), key=lambda t: t.vigente_desde, reverse=True)
+
+    def convocatorias(self) -> list[Convocatoria]:
+        with self._fabrica_uow() as uow:
+            return sorted(uow.convocatorias.listar(), key=lambda c: c.fecha_apertura, reverse=True)
+
+    def postulaciones_de_convocatoria(
+        self, solicitante: Usuario, convocatoria_id: str
+    ) -> list[Postulacion]:
+        if not solicitante.puede_administrar_reclutamiento():
+            raise NoAutorizado("Solo la Coordinación de Soporte revisa las postulaciones.")
+        with self._fabrica_uow() as uow:
+            existente(
+                uow.convocatorias.obtener(convocatoria_id),
+                f"la convocatoria {convocatoria_id}",
+            )
+            return uow.postulaciones.de_convocatoria(convocatoria_id)
+
+    def mis_postulaciones(self, estudiante_id: str) -> list[Postulacion]:
+        with self._fabrica_uow() as uow:
+            return uow.postulaciones.del_estudiante(estudiante_id)
