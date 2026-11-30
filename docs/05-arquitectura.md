@@ -3,7 +3,7 @@
 ## 5.1 Estilo: monolito modular con arquitectura hexagonal
 
 **En una frase:** un solo programa desplegable (monolito). Por dentro está dividido en
-módulos por tema (horario, reservas, pagos) y en capas que solo dependen *hacia
+módulos por tema (reclutamiento, horario, reservas, pagos) y en capas que solo dependen *hacia
 adentro*, hacia el dominio.
 
 **Arquitectura hexagonal (puertos y adaptadores).** La idea es que las reglas del
@@ -80,7 +80,7 @@ flowchart LR
 
 - **API CompuLab:** sirve las pantallas (archivos estáticos) y la API JSON. **No guarda estado** entre peticiones; todo vive en PostgreSQL. Por eso se puede replicar.
 - **PostgreSQL 14:** la única fuente de verdad. Además de los datos, protege las invariantes críticas (ADR-0004).
-- **Tareas periódicas:** la liberación de reservas cada minuto corre dentro de cada réplica y es idempotente. El cierre del día 1 sería otra tarea igual.
+- **Tareas periódicas:** cada minuto, dentro de cada réplica, se liberan las reservas no presentadas (CU-16), se vencen las ofertas de turno (CU-12) y se vigilan los turnos sin entrada (CU-13: turno caído y no cubierto). Son idempotentes: lo que ya se procesó cambia de estado y no se vuelve a tomar. El cierre del día 1 sería otra tarea igual.
 
 ## 5.4 Despliegue
 

@@ -14,7 +14,7 @@ decisiones, que sí tomó el equipo y están en los ADR.
 | R-07 | Ningún acceso real a red, archivos o reloj dentro del dominio | Entregable B | Verificado por la función de aptitud FF-2 |
 | R-08 | Pruebas con dobles, no con base de datos | Entregable B | `tests/dobles.py`; las pruebas de integración están separadas (`-m integracion`) |
 | R-09 | README de 10 líneas o menos para instalar y probar | Entregable B | `README.md` |
-| R-10 | Equipo de 3 personas, entrega el 30 de noviembre | Curso | Alcance de implementación limitado a 3 casos de uso (más 2 de apoyo) |
+| R-10 | Equipo de 3 personas, entrega el 30 de noviembre | Curso | El mínimo exigido son 3 casos de uso de punta a punta (más los de apoyo CU-08, CU-16 y CU-16b); además se programaron los casos de uso breves, salvo CU-22 (sección 2.6) |
 
 ## Software utilizado y sus licencias
 
@@ -31,3 +31,4 @@ decisiones, que sí tomó el equipo y están en los ADR.
 | uv | Gestor de dependencias | MIT / Apache-2.0 |
 | Docker Engine / Compose | Contenedores | Apache-2.0 |
 | HTML, CSS, JavaScript | Pantallas, sin frameworks ni CDN | — |
+| Íconos Lucide (copiados en `web/iconos/`) | Íconos de las pantallas | ISC (`web/iconos/LICENSE`) |

@@ -231,3 +231,6 @@ documentada.
 - los triggers de inmutabilidad (UPDATE, INSERT tardío y TRUNCATE);
 - el rollback de lo no confirmado;
 - los **tres** casos de uso de punta a punta contra PostgreSQL real (asignar turno, reservar máquina y cerrar el mes).
+- consultas que dependen de SQL propio de PostgreSQL: los turnos caídos (`inicio + interval '15 minutes'`, I-17);
+- que la marca de entrada se guarde también al insertar un turno (los turnos cubiertos de la demo);
+- CU-20: un tarifario nuevo cierra el abierto anterior y la restricción `tarifario_sin_vigencias_traslapadas` lo acepta.

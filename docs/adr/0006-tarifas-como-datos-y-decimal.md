@@ -12,6 +12,8 @@ Soporte y [...] se los cambian casi cada semestre y casi nunca con tiempo."
    - una tarifa por categoría;
    - el porcentaje de recargo.
 2. `CatalogoDeTarifas` garantiza que las vigencias **no se traslapan**. También está garantizado en la base.
+   - Registrar un tarifario nuevo (CU-20) **cierra el vigente** el día anterior si este no tenía fecha de fin (`CatalogoDeTarifas.registrar`). Así nadie tiene que adivinar de antemano cuándo terminarán las tarifas actuales.
+   - Un tarifario nuevo no puede empezar dentro de un mes ya cerrado (`E-MES-YA-CERRADO`): cambiaría la historia de un cierre que no se corrige.
 3. Al cerrar el mes, **cada asistencia** se paga con el tarifario vigente en su fecha. Así, un cambio a mitad de mes se aplica bien.
 4. El dinero es el objeto de valor `Dinero(Decimal)`. Se rechaza `float` y se redondea a céntimos con `ROUND_HALF_UP` **solo al final**.
 

@@ -176,7 +176,7 @@ stateDiagram-v2
 ```
 
 - **SIN_ASIGNAR** es el turno "sin asignar" de CU-14: conserva quién lo tenía, pero ya no abre el laboratorio ni ocupa el tiempo del asistente (I-16). Por eso las restricciones `EXCLUDE` de la base ignoran los turnos RECHAZADO y SIN_ASIGNAR.
-- **Turno caído (I-17)** no es un estado. Si a los 15 minutos del inicio un turno CONFIRMADO no tiene entrada (`se_cayo(ahora)`), la tarea periódica cancela las reservas de su franja y avisa a cada estudiante. El turno sigue CONFIRMADO: si el asistente llega tarde, todavía puede marcar entrada; si no llega, al terminar pasa a NO_CUBIERTO.
+- **Turno caído (I-17)** no es un estado. Si a los 15 minutos del inicio un turno CONFIRMADO no tiene entrada (`se_cayo(ahora)`), la tarea periódica cancela las reservas de su franja y avisa a cada estudiante. Desde ese momento el laboratorio se considera cerrado para reservar en esa franja (`abre_el_laboratorio(ahora)` es falso). El turno sigue CONFIRMADO: si el asistente llega tarde y marca entrada, el laboratorio vuelve a abrir; si no llega, al terminar pasa a NO_CUBIERTO.
 - **Asistente de turno (I-18):** `esta_en_curso(ahora)` es verdadero mientras el turno está CONFIRMADO y `inicio ≤ ahora < fin`. Es lo que se pide para marcar una máquina fuera de servicio (CU-17).
 
 ## 9.6 Estados · Reserva
@@ -208,7 +208,7 @@ stateDiagram-v2
     }
     state OfertaDeTurno {
       [*] --> PUBLICADA: ofrecer (CU-09) [turno propio, confirmado y futuro; una oferta activa por turno]
-      PUBLICADA --> TOMADA: tomar (CU-10) [asistente activo, no quien la ofreció, hasta 24 h antes]
+      PUBLICADA --> TOMADA: tomar (CU-10) [asistente activo del mismo laboratorio (I-19), no quien la ofreció, hasta 24 h antes]
       PUBLICADA --> RETIRADA: retirar [solo quien la ofreció]
       PUBLICADA --> VENCIDA: vencer · 24 h antes del turno (tarea periódica, CU-12)
       TOMADA --> APROBADA: aprobar (CU-11) [candidato activo, sin traslape y dentro del tope] / reasignar el turno

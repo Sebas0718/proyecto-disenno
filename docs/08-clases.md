@@ -150,6 +150,7 @@ classDiagram
       +rechazar()
       +esta_en_curso(ahora) bool
       +se_cayo(ahora) bool
+      +abre_el_laboratorio(ahora) bool
       +registrar_entrada(ahora)
       +registrar_salida(ahora) tuple
       +marcar_no_cubierto()
@@ -276,11 +277,13 @@ classDiagram
       +factor_de_recargo: Decimal
       +tarifa_de(categoria) Dinero
       +aplica_en(fecha) bool
+      +cerrar_vigencia(ultimo_dia)
     }
     note for Tarifario "inv: tarifa > 0 para A y B; recargo >= 0; hasta >= desde"
     class CatalogoDeTarifas {
       -_tarifarios
       +vigente_en(fecha) Tarifario
+      +registrar(nuevo) Tarifario?
     }
     note for CatalogoDeTarifas "inv: vigencias no traslapadas"
     class Asistencia {
@@ -524,6 +527,6 @@ siguen en un solo lugar.
 | `Reserva` | ≤ 2 h; mismo día; llegada dentro de los 15 min | `E-RESERVA-MUY-LARGA`, `E-TRANSICION-INVALIDA` | `tests/dominio/test_reservas.py` |
 | `Tarifario` | Fechas de vigencia válidas y coherentes; una tarifa en `Dinero` > 0 para A y B (y ninguna otra categoría); recargo ≥ 0 | `E-DATO-INVALIDO` | `tests/dominio/test_pagos.py::TestTarifario` |
 | `Asistencia` | Salida > entrada; las dos el mismo día, que es el del turno; hora local | `E-DATO-INVALIDO` | `TestAsistenciaYRecargo` |
-| `CatalogoDeTarifas` | Vigencias sin traslape | `E-DATO-INVALIDO` | ídem |
+| `CatalogoDeTarifas` | Vigencias sin traslape; un tarifario nuevo cierra el abierto anterior; si se traslapa con otro, no cambia nada | `E-DATO-INVALIDO` | ídem; `TestCatalogoRegistrar` |
 | `LiquidacionAsistente` | Datos obligatorios y tipos; horas ≥ 0; sin horas pagadas no hay monto | `E-DATO-INVALIDO` | `TestLiquidacionYCierre` |
 | `CierreMensual` | Fecha de cierre válida; mes terminado; solo liquidaciones; 1 por asistente; sin métodos que lo modifiquen | `E-MES-NO-TERMINADO`, `E-DATO-INVALIDO` | ídem |
