@@ -50,7 +50,8 @@ erDiagram
       text asignado_por
       timestamp inicio
       timestamp fin
-      text estado
+      text estado "6 estados (9.5)"
+      timestamp entrada_real "NULL hasta marcar entrada"
     }
     RESERVA {
       text id PK
@@ -115,7 +116,7 @@ erDiagram
 
 | Restricción | Tabla | Invariante | Error de dominio al violarla |
 |-------------|-------|------------|------------------------------|
-| `turno_sin_traslape_del_asistente` — `EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&) WHERE estado <> 'RECHAZADO'` | turno | Un asistente no tiene dos turnos simultáneos, en ningún laboratorio | `E-TRASLAPE` |
+| `turno_sin_traslape_del_asistente` — `EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&) WHERE estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR')` | turno | Un asistente no tiene dos turnos simultáneos, en ningún laboratorio | `E-TRASLAPE` |
 | `turno_un_responsable_por_laboratorio` — ídem con `laboratorio_id` | turno | Un laboratorio no tiene dos turnos simultáneos | `E-LABORATORIO-CUBIERTO` |
 | `CHECK (inicio::date = fin::date)` (en asistencia, `entrada::date = salida::date`) | turno, reserva, asistencia | Empieza y termina el mismo día (I-14) | — |
 | `reserva_sin_traslape_en_maquina` — `EXCLUDE … (maquina_id WITH =, tsrange WITH &&) WHERE estado IN ('ACTIVA','EN_USO')` | reserva | Una máquina no se reserva dos veces; las liberadas y canceladas no bloquean | `E-MAQUINA-OCUPADA` |
@@ -124,6 +125,7 @@ erDiagram
 | `PRIMARY KEY (anio, mes)` | cierre_mensual | Un mes se cierra una vez | `E-MES-YA-CERRADO` |
 | Triggers `cierre_mensual_inmutable` y `liquidacion_inmutable` (`BEFORE UPDATE OR DELETE`), `*_sin_truncate` (`BEFORE TRUNCATE`) y `liquidacion_solo_al_cerrar` (`BEFORE INSERT`: solo en la misma transacción que creó el cierre) | cierre_mensual, liquidacion | "Un mes cerrado no se vuelve a calcular ni se corrige" | Error de integridad |
 | `turno.asistente_id NOT NULL` | turno | "No existen turnos sin asistente" | — |
+| `postulacion_convocatoria_estudiante_key` — `UNIQUE (convocatoria_id, estudiante_id)` | postulacion | Una postulación por estudiante en cada convocatoria | `E-POSTULACION-DUPLICADA` |
 
 **Qué es `EXCLUDE USING gist`.** Es una generalización de `UNIQUE`. En lugar de "no
 puede haber dos filas con el mismo valor", dice "no puede haber dos filas en que *todas*
@@ -148,73 +150,76 @@ de tiempo que se traslapan (`&&`).
 | `reserva_activas (inicio) WHERE estado = 'ACTIVA'` | Liberación cada minuto (índice parcial, pequeño) |
 | `asistencia_por_entrada (entrada)` | Asistencias del periodo al cerrar el mes |
 
-## 15.5 Tablas de los casos de uso diseñados (no implementadas)
+## 15.5 Tablas de reclutamiento y ofertas de turno
 
 | Tabla | Columnas principales | CU |
 |-------|----------------------|----|
-| `convocatoria` | id, semestre, abre, cierra, estado; índice único parcial `(semestre) WHERE estado = 'ABIERTA'` | CU-01 |
-| `postulacion` | id, convocatoria_id, estudiante_id, estado | CU-02, CU-04 |
-| `laboratorio_postulado` | postulacion_id, laboratorio_id (PK compuesta) | CU-02 |
-| `bloque_postulado` | postulacion_id, dia_semana, hora_inicio, hora_fin | CU-02 |
-| `entrevista` | postulacion_id, entrevistador_id, fecha, resultado | CU-03 |
-| `oferta_turno` | id, turno_id, ofrecido_por, tomado_por, estado, vence_en | CU-09 a CU-12 |
-| `cambio_maquina` | maquina_id, estado, registrado_por, en | CU-17, CU-18 (historial para el reporte) |
-| `constancia_correccion` | id, anio, mes (FK a `cierre_mensual`), registrada_por, registrada_en, descripcion | CU-22 |
+| `convocatoria` | id, semestre, fecha_apertura, fecha_cierre, estado; `CHECK (fecha_cierre >= fecha_apertura)` | CU-01 |
+| `postulacion` | id, convocatoria_id, estudiante_id, nombre_estudiante, estado, y la entrevista (entrevistador_id, entrevista_fecha, entrevista_res); `UNIQUE (convocatoria_id, estudiante_id)` | CU-02 a CU-04 |
+| `postulacion_laboratorio` | postulacion_id, laboratorio_id (PK compuesta) | CU-02 |
+| `postulacion_bloque` | postulacion_id, dia_semana, hora_inicio, hora_fin (PK: postulacion, día, hora de inicio) | CU-02 |
+| `oferta_turno` | id, turno_id, laboratorio_id, ofrecido_por, inicio_turno, estado, candidato_id | CU-09 a CU-12 |
 
-Además, en el diseño completo el `CHECK` de `turno.estado` suma **SIN_CUBRIR**,
-**NO_CUBIERTO** y **CUBIERTO** (sección 9.5), y `asistente` guarda la `postulacion_id` de
-la que salió (para saber de qué semestre es). Los laboratorios postulados van en su
-propia tabla y no en una lista dentro de `postulacion`, por la misma razón que la
-disponibilidad (primera forma normal).
+Decisiones de modelado:
+- **La entrevista va en la misma fila que la postulación.** El dominio guarda a lo sumo una entrevista por postulación (`Entrevista` es un objeto de valor, 0..1), así que una tabla aparte solo agregaría un *join*. Si un día hubiera varias entrevistas, se separa.
+- **Los laboratorios y los bloques van en tablas propias** y no en una lista dentro de `postulacion`, por la misma razón que la disponibilidad del asistente (primera forma normal). `ON DELETE CASCADE` los borra junto con su postulación.
+- **`oferta_turno` copia `laboratorio_id` e `inicio_turno` del turno** para listar las ofertas de un laboratorio y vencerlas sin leer los turnos. Son datos que no cambian: un turno no se mueve de laboratorio ni de hora.
+- **"Una oferta activa por turno"** se verifica en `OfrecerTurno`, no en la base.
 
 ```mermaid
 erDiagram
     convocatoria ||--o{ postulacion : recibe
-    postulacion ||--o{ laboratorio_postulado : "le sirven"
-    laboratorio ||--o{ laboratorio_postulado : ""
-    postulacion ||--o{ bloque_postulado : declara
-    postulacion ||--o{ entrevista : tiene
-    postulacion |o--o| asistente : "crea al admitir"
+    postulacion ||--|{ postulacion_laboratorio : "le sirven"
+    laboratorio ||--o{ postulacion_laboratorio : ""
+    postulacion ||--|{ postulacion_bloque : declara
     turno ||--o{ oferta_turno : "se ofrece"
-    maquina ||--o{ cambio_maquina : historial
-    cierre_mensual ||--o{ constancia_correccion : "deja constancia"
+    asistente ||--o{ oferta_turno : "ofrece o toma"
 
     convocatoria {
         text id PK
         text semestre
-        date abre
-        date cierra
-        text estado
+        date fecha_apertura
+        date fecha_cierre
+        text estado "ABIERTA | CERRADA"
     }
     postulacion {
         text id PK
         text convocatoria_id FK
-        text estudiante_id
-        text estado
+        text estudiante_id "UNIQUE con convocatoria"
+        text nombre_estudiante
+        text estado "PENDIENTE | ENTREVISTADA | ADMITIDA | RECHAZADA"
+        text entrevistador_id "NULL sin entrevista"
+        timestamp entrevista_fecha
+        text entrevista_res
     }
-    entrevista {
-        text postulacion_id FK
-        text entrevistador_id
-        timestamp fecha
-        text resultado
+    postulacion_laboratorio {
+        text postulacion_id PK,FK
+        text laboratorio_id PK,FK
+    }
+    postulacion_bloque {
+        text postulacion_id PK,FK
+        smallint dia_semana PK
+        time hora_inicio PK
+        time hora_fin
     }
     oferta_turno {
         text id PK
         text turno_id FK
-        text ofrecido_por
-        text tomado_por
-        text estado
-        timestamp vence_en
-    }
-    constancia_correccion {
-        text id PK
-        smallint anio FK
-        smallint mes FK
-        text registrada_por
-        timestamp registrada_en
-        text descripcion
+        text laboratorio_id FK
+        text ofrecido_por FK
+        timestamp inicio_turno
+        text estado "PUBLICADA | TOMADA | RETIRADA | VENCIDA | APROBADA | RECHAZADA"
+        text candidato_id FK "NULL hasta que la toman"
     }
 ```
+
+**Lo que queda en diseño.** CU-22 necesitaría una tabla
+`constancia_correccion (id, anio, mes → cierre_mensual, registrada_por, registrada_en,
+descripcion)`, sin triggers de inmutabilidad sobre el cierre porque **no lo modifica**.
+El reporte de uso (CU-18) cuenta el estado **actual** de las máquinas; para saber
+cuántas horas estuvo cada una fuera de servicio en una semana pasada haría falta un
+historial `cambio_maquina (maquina_id, estado, registrado_por, en)`. Es una mejora
+documentada.
 
 ## 15.6 Pruebas de la base
 

@@ -143,7 +143,7 @@ Detalle en [14-ux-ui.md](14-ux-ui.md).
 | Artefacto | Dominio y aplicación |
 | Entorno | En su máquina, sin Docker |
 | Respuesta | Corre las pruebas y sabe si rompió algo |
-| Medida | Más de 150 pruebas en menos de 5 s, sin base de datos ni red; el build falla si se rompe la regla de dependencia |
+| Medida | Más de 230 pruebas en menos de 5 s, sin base de datos ni red; el build falla si se rompe la regla de dependencia |
 
 **Tácticas:**
 - Arquitectura hexagonal con puertos inyectados.

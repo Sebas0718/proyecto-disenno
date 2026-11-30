@@ -132,6 +132,9 @@ classDiagram
       PENDIENTE_ACEPTACION
       CONFIRMADO
       RECHAZADO
+      SIN_ASIGNAR
+      CUBIERTO
+      NO_CUBIERTO
     }
     class Turno {
       -_id
@@ -140,12 +143,20 @@ classDiagram
       -_intervalo: IntervaloTiempo
       -_estado: EstadoTurno
       -_asignado_por
+      -_entrada_real: datetime?
       +vigente: bool
       +confirmado: bool
       +aceptar(ahora)
       +rechazar()
+      +esta_en_curso(ahora) bool
+      +se_cayo(ahora) bool
+      +registrar_entrada(ahora)
+      +registrar_salida(ahora) tuple
+      +marcar_no_cubierto()
+      +marcar_sin_asignar()
+      +reasignar(asistente_id)
     }
-    note for Turno "inv: exactamente 1 asistente; empieza y termina el mismo día; se acepta solo antes de empezar"
+    note for Turno "inv: exactamente 1 asistente; empieza y termina el mismo día; se acepta solo antes de empezar; entrada y salida el día del turno"
     class SolicitudDeAsignacion {
       <<value object>>
       +asistente: Asistente
@@ -384,37 +395,53 @@ classDiagram
 Los **comandos** (`AsignarTurnoComando`…) y los **resultados** (`TurnoAsignado`…) son
 dataclasses inmutables: son los datos que cruzan la frontera del caso de uso.
 
-## 8.7 Dominio diseñado y no implementado: reclutamiento, ofertas y constancias
+El diagrama muestra los casos de uso del núcleo. Los breves de la sección 2.6
+(`AbrirConvocatoria`, `BajaAsistente`, `OfrecerTurno`, `MarcarSalida`, `CambiarEstadoMaquina`,
+`ConfigurarTarifario`…) tienen la misma forma: reciben los puertos por el constructor y
+un comando inmutable en `ejecutar()`.
 
-El enunciado pide **diseñar** todo el sistema aunque solo se programen tres casos de uso.
-Estas clases siguen las mismas convenciones (atributos privados, invariantes en el
-constructor, cambios de estado solo por métodos con reglas) y se conectan con las
-implementadas: una postulación admitida **crea** el `Asistente`, y una oferta aprobada
-**reutiliza** la `PoliticaDeAsignacion`.
+## 8.7 Dominio: reclutamiento, ofertas de turno y constancia
+
+Estas clases siguen las mismas convenciones que el resto (atributos privados,
+invariantes en el constructor, cambios de estado solo por métodos con reglas) y se
+conectan con las del núcleo: una postulación admitida **crea** el `Asistente`, y aprobar
+una oferta **reutiliza** reglas de la `PoliticaDeAsignacion`. `Convocatoria` y
+`Postulacion` viven en el paquete `dominio.reclutamiento`; `OfertaDeTurno`, en
+`dominio.horario`, junto al `Turno` que intercambia. `ConstanciaDeCorreccion` (CU-22)
+es **solo diseño**.
 
 ```mermaid
 classDiagram
     class Convocatoria {
       -_id
       -_semestre: str
-      -_abre: date
-      -_cierra: date
+      -_apertura: date
+      -_cierre: date
       -_estado: EstadoConvocatoria
-      +recibir(postulacion)
+      +esta_abierta_en(fecha) bool
       +cerrar()
     }
-    note for Convocatoria "inv: una sola ABIERTA por semestre; cierra >= abre"
+    note for Convocatoria "inv: semestre no vacío; cierre >= apertura; una sola ABIERTA a la vez (AbrirConvocatoria)"
+    class EstadoConvocatoria {
+      <<enumeration>>
+      ABIERTA
+      CERRADA
+    }
     class Postulacion {
       -_id
+      -_convocatoria_id
       -_estudiante_id
+      -_nombre_estudiante
+      -_laboratorios_ids: tuple
       -_disponibilidad: Disponibilidad
-      -_laboratorios: set
       -_estado: EstadoPostulacion
-      +citar_a_entrevista(entrevista)
+      -_entrevista: Entrevista?
+      +resuelta: bool
+      +registrar_entrevista(entrevista)
       +admitir(categoria, tope) Asistente
       +rechazar()
     }
-    note for Postulacion "inv: al menos un bloque y un laboratorio; se admite o rechaza una sola vez"
+    note for Postulacion "inv: al menos un laboratorio y un bloque; se admite o rechaza una sola vez"
     class Entrevista {
       <<value object>>
       +entrevistador_id
@@ -423,25 +450,27 @@ classDiagram
     }
     class EstadoPostulacion {
       <<enumeration>>
-      RECIBIDA
-      EN_ENTREVISTA
+      PENDIENTE
+      ENTREVISTADA
       ADMITIDA
       RECHAZADA
     }
     class OfertaDeTurno {
       -_id
       -_turno_id
-      -_ofrecida_por
-      -_tomada_por: str?
+      -_laboratorio_id
+      -_ofrecido_por
+      -_inicio_turno: datetime
       -_estado: EstadoOferta
-      +vence_en: datetime
-      +tomar(asistente, ahora)
-      +retirar(ahora)
-      +aprobar(politica, solicitud)
-      +rechazar()
+      -_candidato_id: str?
+      +limite_para_tomar: datetime
+      +tomar(candidato_id, ahora)
+      +retirar(solicitante_id)
       +vencer(ahora) bool
+      +aprobar() candidato_id
+      +rechazar()
     }
-    note for OfertaDeTurno "inv: vence 24 h antes del turno; solo la toma un asistente del mismo laboratorio"
+    note for OfertaDeTurno "inv: se toma hasta 24 h antes del turno; no la toma quien la ofreció; solo la retira quien la ofreció"
     class EstadoOferta {
       <<enumeration>>
       PUBLICADA
@@ -452,6 +481,7 @@ classDiagram
       VENCIDA
     }
     class ConstanciaDeCorreccion {
+      <<diseño>>
       -_id
       -_mes: Mes
       -_registrada_por
@@ -459,20 +489,22 @@ classDiagram
       -_descripcion: str
     }
     note for ConstanciaDeCorreccion "inv: el mes ya está cerrado; descripción no vacía; no modifica el cierre"
+    Convocatoria --> EstadoConvocatoria
     Convocatoria "1" o-- "*" Postulacion
-    Postulacion *-- "0..*" Entrevista
+    Postulacion *-- "0..1" Entrevista
     Postulacion *-- Disponibilidad
     Postulacion --> EstadoPostulacion
     Postulacion ..> Asistente : crea al admitir
     OfertaDeTurno --> Turno
     OfertaDeTurno --> EstadoOferta
-    OfertaDeTurno ..> PoliticaDeAsignacion : verifica traslape y tope
     ConstanciaDeCorreccion --> CierreMensual
 ```
 
-Para los turnos, el diseño completo agrega dos estados a `EstadoTurno` (ver 9.5):
-**SIN_CUBRIR** (el asistente renunció o fue dado de baja; I-16) y **NO_CUBIERTO**
-(terminó sin marca de entrada).
+Al aprobar una oferta, el caso de uso `ResolverCambioTurno` verifica con el candidato
+tres reglas de la política de asignación (`AsistenteDebeEstarActivo`, `SinTraslapes`,
+`DentroDelTopeSemanal`) y luego llama a `Turno.reasignar()`. La oferta no conoce la
+política: así `OfertaDeTurno` queda como una máquina de estados simple y las reglas
+siguen en un solo lugar.
 
 ## 8.8 Tabla de invariantes
 
@@ -485,6 +517,10 @@ Para los turnos, el diseño completo agrega dos estados a `EstadoTurno` (ver 9.5
 | `BloqueDisponible`, `Disponibilidad` | Día de la semana válido; fin > inicio; solo bloques del tipo correcto | `E-DATO-INVALIDO` | `tests/dominio/test_horario.py::TestDisponibilidad` |
 | `Asistente` | 0 < tope ≤ 168, Decimal, categoría A o B | `E-DATO-INVALIDO` | `tests/dominio/test_horario.py::TestAsistente` |
 | `Turno` | Exactamente un asistente; mismo día; transiciones solo desde PENDIENTE; se acepta solo antes de empezar | `E-DATO-INVALIDO`, `E-TRANSICION-INVALIDA`, `E-EN-EL-PASADO` | `TestTurno` |
+| `Turno` (marcas) | Entrada una sola vez y el día del turno; salida después de la entrada; solo un confirmado se marca, se reasigna o pasa a NO_CUBIERTO | `E-TRANSICION-INVALIDA`, `E-DATO-INVALIDO` | `tests/dominio/test_cambios_y_asistencia.py::TestMarcasDeTurno`, `TestTurnoEnCursoYCaido` |
+| `OfertaDeTurno` | Se toma hasta 24 h antes; no la toma quien la ofreció ni dos personas; transiciones solo desde PUBLICADA o TOMADA | `E-OFERTA-VENCIDA`, `E-OFERTA-YA-TOMADA`, `E-TRANSICION-INVALIDA` | `TestOfertaDeTurno` |
+| `Convocatoria` | Semestre no vacío; cierre ≥ apertura | `E-DATO-INVALIDO` | `tests/dominio/test_reclutamiento.py::TestConvocatoria` |
+| `Postulacion` | Al menos un laboratorio y un bloque; se resuelve una sola vez | `E-DATO-INVALIDO`, `E-TRANSICION-INVALIDA` | `TestPostulacion` |
 | `Reserva` | ≤ 2 h; mismo día; llegada dentro de los 15 min | `E-RESERVA-MUY-LARGA`, `E-TRANSICION-INVALIDA` | `tests/dominio/test_reservas.py` |
 | `Tarifario` | Fechas de vigencia válidas y coherentes; una tarifa en `Dinero` > 0 para A y B (y ninguna otra categoría); recargo ≥ 0 | `E-DATO-INVALIDO` | `tests/dominio/test_pagos.py::TestTarifario` |
 | `Asistencia` | Salida > entrada; las dos el mismo día, que es el del turno; hora local | `E-DATO-INVALIDO` | `TestAsistenciaYRecargo` |
