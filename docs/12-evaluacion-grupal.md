@@ -1,26 +1,45 @@
 # 12. Evaluación grupal
 
-> **Plantilla para que la complete el grupo.** La evaluación es una valoración honesta
-> del propio equipo, y por eso no la puede escribir nadie más. Llenen cada sección entre
-> los tres y firmen al final.
+La evaluación se apoya en evidencia que cualquiera puede revisar: el historial de commits
+y los *pull requests* del repositorio (`git log --all`, PR #1 a #3). Cuando una decisión
+se tomó entre varios pero el commit lo hizo una sola persona, se indica quién
+**participó en la decisión** además de quién hizo el commit.
+
+Las valoraciones (coevaluación, porcentaje de esfuerzo acordado y firmas) solo las puede
+dar el propio equipo y se completan entre los tres.
 
 ## 12.1 Integrantes y responsabilidades
 
 | Integrante | Carné | Responsabilidades principales | Entregables a su cargo |
 |------------|-------|-------------------------------|------------------------|
-|  |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
+| Sebastián Andrés Chaves Rojas (GitHub `Sebas0718`) |  | Arquitectura y dominio; los tres casos de uso del núcleo con sus contratos y pruebas; persistencia en PostgreSQL; funciones de aptitud; integración de las ramas del equipo y revisión final | Documento de diseño (secciones 1 a 11, 14 y 15, y los ADR); núcleo ejecutable (dominio, aplicación, infraestructura, API, despliegue); integración de las fases 5 a 8 (PR #3) |
+| Emmanuel Blanco Alfaro (GitHub `EmmanuelBlancoAlfaro`, commits como `Susket`) |  | Pantallas: componentes reutilizables, usabilidad y accesibilidad; pruebas en Docker | Refactorización de `web/` en `dom.js`, `formatos.js` y `componentes.js`; pestañas accesibles e íconos; servicio `pruebas` del `docker-compose.yml`; PR #1 y #2 |
+| ______________________ (GitHub `MechaBort`) |  | Casos de uso breves: reclutamiento, tope y bajas, cambios de turno, asistencia, máquinas, reporte de uso y tarifas | CU-01 a CU-06, CU-09 a CU-14, CU-17, CU-18 y CU-20, con sus pruebas, tablas y pantallas (ramas `fase-5` a `fase-8`) |
 
-## 12.2 Distribución del esfuerzo
+## 12.2 Línea de tiempo del desarrollo
 
-| Integrante | Horas estimadas | % del trabajo total | Acordado por todos (sí/no) |
-|------------|-----------------|---------------------|----------------------------|
-|  |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
+| Periodo | Qué se hizo | Commits de | Participaron en las decisiones |
+|---------|-------------|------------|--------------------------------|
+| 13 nov | Análisis del enunciado. Decisiones iniciales: alcance (A y B), Python con HTML/JS sin framework y PostgreSQL 14, recargo una sola vez (I-3), últimas horas sin pagar (I-5), turno pendiente de aceptación (I-6), archivo CSV para Becas (I-10) | Sebastián (`05cbae3`) | Sebastián, Emmanuel |
+| 14 nov | Arquitectura hexagonal, dominio, los tres casos de uso con contratos y pruebas, PostgreSQL con restricciones, FF-1 y FF-2, API, pantallas, contenedores y documento de diseño con 16 ADR | Sebastián (`fad21d4` a `11de054`, 6 commits) | Sebastián |
+| 24 nov | Revisión contra la guía del proyecto: registrar llegada (CU-16b), constancia de corrección (CU-22), diseño del reclutamiento, interpretaciones I-14 e I-16, pruebas por poscondición completas | Sebastián (`4daabfe`, `17d737c`, `0cd51b9`) | Sebastián, MechaBort |
+| 27 nov | Pantallas: componentes, descarga del CSV en Firefox, pestañas accesibles, avisos que se pueden cerrar, íconos; reserva solo dentro de la franja abierta; pruebas solo con Docker | Emmanuel (8 commits, `bf9dcf3` a `1c4af81`; PR #1 y #2) | Emmanuel |
+| 30 nov, madrugada | Implementación de los casos de uso breves (fases 5 a 8) | MechaBort (`6e73671` a `1140873`, 4 commits) | MechaBort |
+| 30 nov | Integración de las fases 5 a 8 (PR #3). Corrección de brechas frente al enunciado: RF-20 (turno caído y bajas cancelan reservas), RF-21 (asistente de turno). Revisión final: datos de demostración coherentes, tarifario abierto (CU-20), interpretaciones I-17, I-18 e I-19 | Sebastián (`bba7cfc` a `6ce6abe`) | Sebastián, Emmanuel, MechaBort |
 
-## 12.3 Coevaluación
+## 12.3 Distribución del esfuerzo
+
+Evidencia del historial (sin contar los *merges*). Las líneas cambiadas **no** miden el
+esfuerzo por sí solas: un archivo de documentación pesa más que una corrección difícil.
+Por eso el porcentaje se acuerda entre los tres.
+
+| Integrante | Commits | Líneas agregadas / borradas | Días con commits | Horas estimadas | % del trabajo total (acordado) | Acordado por todos (sí/no) |
+|------------|:-------:|:---------------------------:|------------------|:---------------:|:------------------------------:|:--------------------------:|
+| Sebastián Chaves | 15 | +12 396 / −484 | 13, 14, 24 y 30 nov |  |  |  |
+| Emmanuel Blanco | 8 | +757 / −287 | 27 nov |  |  |  |
+| MechaBort | 4 | +3 721 / −50 | 30 nov |  |  |  |
+
+## 12.4 Coevaluación
 
 Escala del 1 (deficiente) al 5 (excelente). Cada integrante evalúa a **los otros dos**,
 así que hay una tabla por evaluador (seis evaluaciones en total). Al final se promedia
@@ -33,47 +52,50 @@ Criterios:
 - **C4.** Capacidad de explicar y defender las decisiones de diseño.
 - **C5.** Colaboración (ayuda a otros, revisa el trabajo ajeno).
 
-**Evalúa: Integrante 1** ______________________
+**Evalúa: Sebastián Chaves**
 
 | Evaluado | C1 | C2 | C3 | C4 | C5 | Comentario |
 |----------|:--:|:--:|:--:|:--:|:--:|------------|
-| Integrante 2 |  |  |  |  |  |  |
-| Integrante 3 |  |  |  |  |  |  |
+| Emmanuel Blanco | 5 | 5 | 5 | 5 | 5 |  |
+| MechaBort | 5 | 5 | 5 | 5 | 5 |  |
 
-**Evalúa: Integrante 2** ______________________
-
-| Evaluado | C1 | C2 | C3 | C4 | C5 | Comentario |
-|----------|:--:|:--:|:--:|:--:|:--:|------------|
-| Integrante 1 |  |  |  |  |  |  |
-| Integrante 3 |  |  |  |  |  |  |
-
-**Evalúa: Integrante 3** ______________________
+**Evalúa: Emmanuel Blanco**
 
 | Evaluado | C1 | C2 | C3 | C4 | C5 | Comentario |
 |----------|:--:|:--:|:--:|:--:|:--:|------------|
-| Integrante 1 |  |  |  |  |  |  |
-| Integrante 2 |  |  |  |  |  |  |
+| Sebastián Chaves |  |  |  |  |  |  |
+| MechaBort |  |  |  |  |  |  |
+
+**Evalúa: MechaBort**
+
+| Evaluado | C1 | C2 | C3 | C4 | C5 | Comentario |
+|----------|:--:|:--:|:--:|:--:|:--:|------------|
+| Sebastián Chaves |  |  |  |  |  |  |
+| Emmanuel Blanco |  |  |  |  |  |  |
 
 **Promedio recibido**
 
 | Integrante | Promedio (1 a 5) |
 |------------|:----------------:|
-| Integrante 1 |  |
-| Integrante 2 |  |
-| Integrante 3 |  |
+| Sebastián Chaves |  |
+| Emmanuel Blanco |  |
+| MechaBort |  |
 
-## 12.4 Reflexión del equipo
+## 12.5 Reflexión del equipo
 
-- **¿Qué funcionó bien en la forma de trabajar?**
-- **¿Qué cambiaríamos en un próximo proyecto?**
+- **¿Qué funcionó bien en la forma de trabajar?** Trabajar por ramas (`fase-2` a `fase-8`) y fusionar con *pull requests*. El CI de GitHub corrió las pruebas, las dos funciones de aptitud y las pruebas contra PostgreSQL 14 en cada rama, así que ningún cambio entró a `main` con el build en rojo. La arquitectura hexagonal permitió que cada uno trabajara en una capa distinta (pantallas, casos de uso breves, núcleo) sin pisarse.
+- **¿Qué cambiaríamos en un próximo proyecto?** Integrar más seguido. Las fases 5 a 8 llegaron juntas el día de la entrega y produjeron conflictos en el esquema SQL, la API y la trazabilidad. Además, tres brechas frente al enunciado (RF-20, RF-21 y las ofertas por laboratorio) se detectaron recién al integrar. Con fusiones más frecuentes y una revisión del PR por otra persona se habrían visto antes.
 - **¿Qué decisión de diseño fue la más difícil de tomar y por qué?** (Ver los ADR para recordar las alternativas.)
-- **¿Qué parte del sistema entiende cada uno con más profundidad?**
-- **Uso de herramientas de IA:** en qué partes se usaron, cómo se verificó lo que produjeron y qué aprendió el equipo al revisarlo.
+- **¿Qué parte del sistema entiende cada uno con más profundidad?** Según el historial: Sebastián, el dominio, la arquitectura, la base de datos y el cierre de mes; Emmanuel, las pantallas, la usabilidad y la accesibilidad; MechaBort, el reclutamiento, los cambios de turno y la asistencia. (Confirmarlo entre los tres.)
+- **Uso de herramientas de IA:**
+  - *Sebastián:* usó Claude Code (asistente de programación) para generar código, pruebas y documentación a partir de las decisiones que tomaba en cada etapa. Lo verificó con las pruebas automáticas (una por poscondición y por extensión), las funciones de aptitud, el CI, un recorrido de punta a punta contra PostgreSQL y la revisión de cada cambio antes de hacer el commit.
+  - *Emmanuel:*
+  - *MechaBort:*
 
-## 12.5 Firmas
+## 12.6 Firmas
 
 | Integrante | Firma | Fecha |
 |------------|-------|-------|
-|  |  |  |
-|  |  |  |
-|  |  |  |
+| Sebastián Andrés Chaves Rojas |  |  |
+| Emmanuel Blanco Alfaro |  |  |
+| ______________________ (`MechaBort`) |  |  |
