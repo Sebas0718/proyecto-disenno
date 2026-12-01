@@ -22,7 +22,7 @@ Este documento es el **entregable A**. El **entregable B** (núcleo ejecutable) 
 | 10 | Patrones | [10-patrones.md](10-patrones.md) |
 | 11 | Trazabilidad | [11-trazabilidad.md](11-trazabilidad.md) |
 | 12 | Evaluación grupal | [12-evaluacion-grupal.md](12-evaluacion-grupal.md) |
-| 13 | Bitácora individual | [Sebastián Chaves](13-bitacora-sebastian-chaves.md) · Emmanuel Blanco *(pendiente)* · MechaBort *(pendiente)* · [plantilla](13-bitacora-individual.md) |
+| 13 | Bitácora individual | [Sebastián Chaves](13-bitacora-sebastian-chaves.md) · Emmanuel Blanco *(pendiente)* · [Fabricio Hernández](13-bitacora-fabricio-hernandez.md) · [plantilla](13-bitacora-individual.md) |
 | 14 | Descripción y justificación del diseño UX/UI (con capturas) | [14-ux-ui.md](14-ux-ui.md) |
 | 15 | Diseño de la base de datos | [15-diseno-bd.md](15-diseno-bd.md) |
 
