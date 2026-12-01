@@ -1,6 +1,6 @@
 # 13. Bitácora individual · Sebastián Chaves
 
-**Integrante:** Sebastián Andrés Chaves Rojas (GitHub `Sebas0718`)  **Carné:** *(por completar)*
+**Integrante:** Sebastián Andrés Chaves Rojas (GitHub `Sebas0718`) **Carné:** 2025121975
 
 ## Registro de sesiones
 
@@ -58,19 +58,3 @@ trabajando por etapas. Lo verifiqué así:
   - **Pedir que otra persona revise cada pull request** antes de fusionarlo.
   - **Hacer un recorrido de punta a punta contra la base de datos desde las primeras etapas**, no solo al final.
   - **Revisar el enunciado frase por frase contra el código** al terminar cada etapa, para no descubrir tarde las reglas que faltan.
-
-## Preparación para la defensa
-
-Marque lo que puede explicar sin mirar el código:
-
-- [ ] Por qué el dominio no importa nada de la infraestructura (FF-1, ADR-0001)
-- [ ] Cómo se detecta un traslape, también entre laboratorios y campus
-- [ ] Cómo se calcula el tope semanal en una semana partida entre dos meses (ADR-0007)
-- [ ] Por qué el dinero se maneja con `Decimal` y no con `float`
-- [ ] Qué protege la base de datos y qué protege el dominio (ADR-0004)
-- [ ] Qué pasa si falla la generación del archivo de Becas (unidad de trabajo)
-- [ ] Qué es un doble de prueba y cuáles se usaron
-- [ ] Cómo se demuestra que una función de aptitud "rompe el build"
-- [ ] Qué pasa cuando un turno se cae a los 15 minutos (I-17) y por qué cierra el laboratorio
-- [ ] Por qué una oferta de turno solo la toma un asistente del mismo laboratorio (I-19)
-- [ ] Cómo se resolvieron los conflictos al integrar el trabajo del equipo
