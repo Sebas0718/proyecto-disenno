@@ -19,7 +19,7 @@ que alguien que llegue después entienda *por qué* el sistema es como es.
 | [0005](adr/0005-unidad-de-trabajo-y-bloqueo.md) | Unidad de trabajo y bloqueo pesimista del asistente | Integridad (AC-05) |
 | [0006](adr/0006-tarifas-como-datos-y-decimal.md) | Tarifas como datos con vigencia; Decimal para el dinero | Modificabilidad (AC-04) |
 | [0007](adr/0007-semana-iso-y-semanas-partidas.md) | Semana ISO y semanas partidas entre meses | Interpretación I-1, I-2, I-13 |
-| [0008](adr/0008-interpretaciones-de-reglas.md) | Recargo una vez, horas no pagadas cronológicas, turno pendiente, un responsable por laboratorio, mismo día, turno sin cubrir | Interpretaciones I-3 a I-7, I-14 e I-16 |
+| [0008](adr/0008-interpretaciones-de-reglas.md) | Recargo una vez, horas no pagadas cronológicas, turno pendiente, un responsable por laboratorio, mismo día, turno sin cubrir, turno caído, asistente de turno y ofertas por laboratorio | Interpretaciones I-3 a I-7, I-14, I-16 a I-19 |
 | [0009](adr/0009-hora-local.md) | Hora local de Costa Rica sin zona horaria | Interpretación I-11 |
 | [0010](adr/0010-reglas-de-reserva.md) | Reserva "activa" y qué cuenta para las 6 h | Interpretaciones I-8, I-9, I-12, I-15 |
 | [0011](adr/0011-directorio-simulado.md) | Directorio institucional detrás de un puerto (simulado) | RF-27, AC-07 |

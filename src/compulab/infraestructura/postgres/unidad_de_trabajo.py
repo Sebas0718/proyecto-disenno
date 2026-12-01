@@ -21,6 +21,7 @@ from compulab.infraestructura.postgres.repositorios import (
     Fila,
     RepositorioAsistenciasPostgres,
     RepositorioAsistentesPostgres,
+    RepositorioAvisosPostgres,
     RepositorioCierresPostgres,
     RepositorioConvocatoriasPostgres,
     RepositorioLaboratoriosPostgres,
@@ -54,7 +55,15 @@ class UnidadDeTrabajoPostgres:
         self.convocatorias = RepositorioConvocatoriasPostgres(conexion)
         self.postulaciones = RepositorioPostulacionesPostgres(conexion)
         self.ofertas = RepositorioOfertasPostgres(conexion)
+        self.avisos = RepositorioAvisosPostgres(conexion)
         return self
+
+    def intentar_bloqueo_tarea(self, clave: str) -> bool:
+        assert self._conexion is not None
+        fila = self._conexion.execute(
+            "SELECT pg_try_advisory_xact_lock(hashtext(%s)) AS ok", (f"tarea:{clave}",)
+        ).fetchone()
+        return bool(fila and fila["ok"])
 
     def __exit__(
         self,

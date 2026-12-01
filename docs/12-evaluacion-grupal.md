@@ -94,7 +94,7 @@ Criterios:
 - **Uso de herramientas de IA:**
   - *Sebastián:* usó Claude Code (asistente de programación) para generar código, pruebas y documentación a partir de las decisiones que tomaba en cada etapa. Lo verificó con las pruebas automáticas (una por poscondición y por extensión), las funciones de aptitud, el CI, un recorrido de punta a punta contra PostgreSQL y la revisión de cada cambio antes de hacer el commit.
   - *Emmanuel:* usó Claude Code (asistente de programación) para revisar el proyecto, armar un plan de mejoras por fases e implementar cada paso de las pantallas y de las pruebas en Docker. Él decidía qué pasos hacer y cómo agruparlos en commits, e hizo cada commit. Lo verificó con las pruebas corridas solo con Docker, el CI de cada PR, la comparación del HTML de cada pantalla antes y después de cada refactorización, y la repetición de las mismas acciones con la versión anterior y la nueva contra la API en memoria.
-  - *Fabricio:* usó IA para validar que los programas que escribía estuvieran alineados con las mejores prácticas actuales de programación, y lo contrastó con fuentes de profesionales de la programación (contenido en internet y libros).
+  - *Fabricio:* usó un asistente de programación con IA para generar código, pruebas y pantallas por etapas (`fase-5` a `fase-9`) y validar que cumplieran las mejores prácticas y la arquitectura hexagonal del proyecto; revisó cada entrega, contrastó las decisiones con fuentes técnicas externas y verificó cada fase con las pruebas automáticas y las funciones de aptitud antes de hacer commit.
 
 ## 12.6 Firmas
 

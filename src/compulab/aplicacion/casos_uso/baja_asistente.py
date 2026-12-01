@@ -59,6 +59,7 @@ class BajaAsistente:
         ahora = self._reloj.ahora()
         liberados: list[tuple[str, str]] = []
         reservas_canceladas: list[tuple[str, str, str]] = []
+        avisos_ofertas: list[tuple[str, str, str]] = []
         with self._fabrica_uow() as uow:
             asistente = existente(
                 uow.asistentes.obtener(comando.asistente_id, bloquear=True),
@@ -69,6 +70,33 @@ class BajaAsistente:
             else:
                 asistente.dar_de_baja()
             uow.asistentes.actualizar(asistente)
+
+            # Retirar ofertas propias y liberar las que había tomado como candidato.
+            for oferta in uow.ofertas.activas_del_asistente(asistente.id):
+                if oferta.ofrecido_por == asistente.id:
+                    candidato = oferta.candidato_id
+                    oferta.cancelar_por_baja()
+                    uow.ofertas.actualizar(oferta)
+                    if candidato:
+                        avisos_ofertas.append(
+                            (
+                                candidato,
+                                f"Oferta cancelada en {oferta.laboratorio_id}",
+                                f"La oferta que tomó en {oferta.laboratorio_id} se retiró porque "
+                                f"{asistente.nombre} dejó de estar activo.",
+                            )
+                        )
+                elif oferta.candidato_id == asistente.id:
+                    oferta.liberar_candidato(ahora)
+                    uow.ofertas.actualizar(oferta)
+                    avisos_ofertas.append(
+                        (
+                            oferta.ofrecido_por,
+                            f"Candidato retirado en {oferta.laboratorio_id}",
+                            f"{asistente.nombre} dejó de estar activo; su oferta pasó a "
+                            f"{oferta.estado.value}.",
+                        )
+                    )
 
             for turno in uow.turnos.futuros_del_asistente(asistente.id, ahora):
                 if not turno.vigente:
@@ -110,5 +138,8 @@ class BajaAsistente:
                 f"El laboratorio no abrirá en la franja {franja}: el asistente "
                 "responsable ya no está. Su reserva fue cancelada.",
             )
+
+        for dest, asunto, msg in avisos_ofertas:
+            self._notificador.notificar(dest, asunto, msg)
 
         return BajaAsistenteResultado(asistente.estado, len(liberados), len(reservas_canceladas))

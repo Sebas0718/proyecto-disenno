@@ -116,16 +116,18 @@ erDiagram
 
 | Restricción | Tabla | Invariante | Error de dominio al violarla |
 |-------------|-------|------------|------------------------------|
-| `turno_sin_traslape_del_asistente` — `EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&) WHERE estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR')` | turno | Un asistente no tiene dos turnos simultáneos, en ningún laboratorio | `E-TRASLAPE` |
+| `turno_sin_traslape_del_asistente` — `EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&) WHERE estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR', 'CANCELADO')` | turno | Un asistente no tiene dos turnos simultáneos, en ningún laboratorio | `E-TRASLAPE` |
 | `turno_un_responsable_por_laboratorio` — ídem con `laboratorio_id` | turno | Un laboratorio no tiene dos turnos simultáneos | `E-LABORATORIO-CUBIERTO` |
-| `CHECK (inicio::date = fin::date)` (en asistencia, `entrada::date = salida::date`) | turno, reserva, asistencia | Empieza y termina el mismo día (I-14) | — |
+| `asistencia_sin_traslape_del_asistente` — `EXCLUDE USING gist (asistente_id WITH =, tsrange(entrada, salida) WITH &&)` | asistencia | Un asistente no puede registrar dos asistencias traslapadas | `E-ASISTENCIA-TRASLAPADA` |
+| `CHECK (inicio::date = fin::date)` (en asistencia, `entrada::date = salida::date`) | turno, reserva, asistencia | Empieza y termina el mismo día (I-14) | `E-DATO-INVALIDO` |
 | `reserva_sin_traslape_en_maquina` — `EXCLUDE … (maquina_id WITH =, tsrange WITH &&) WHERE estado IN ('ACTIVA','EN_USO')` | reserva | Una máquina no se reserva dos veces; las liberadas y canceladas no bloquean | `E-MAQUINA-OCUPADA` |
-| `CHECK (fin - inicio <= interval '2 hours')` | reserva | Máximo 2 horas | — |
-| `tarifario_sin_vigencias_traslapadas` — `EXCLUDE … (daterange(vigente_desde, vigente_hasta, '[]') WITH &&)` | tarifario | Hay un solo tarifario vigente por fecha | — |
+| `CHECK (fin - inicio <= interval '2 hours')` | reserva | Máximo 2 horas | `E-DATO-INVALIDO` |
+| `tarifario_sin_vigencias_traslapadas` — `EXCLUDE … (daterange(vigente_desde, vigente_hasta, '[]') WITH &&)` | tarifario | Hay un solo tarifario vigente por fecha | `E-TRASLAPE` |
 | `PRIMARY KEY (anio, mes)` | cierre_mensual | Un mes se cierra una vez | `E-MES-YA-CERRADO` |
 | Triggers `cierre_mensual_inmutable` y `liquidacion_inmutable` (`BEFORE UPDATE OR DELETE`), `*_sin_truncate` (`BEFORE TRUNCATE`) y `liquidacion_solo_al_cerrar` (`BEFORE INSERT`: solo en la misma transacción que creó el cierre) | cierre_mensual, liquidacion | "Un mes cerrado no se vuelve a calcular ni se corrige" | Error de integridad |
 | `turno.asistente_id NOT NULL` | turno | "No existen turnos sin asistente" | — |
 | `postulacion_convocatoria_estudiante_key` — `UNIQUE (convocatoria_id, estudiante_id)` | postulacion | Una postulación por estudiante en cada convocatoria | `E-POSTULACION-DUPLICADA` |
+| `UPDATE oferta_turno SET estado='TOMADA', candidato_id=$1 WHERE id=$2 AND estado='PUBLICADA'` | oferta_turno | Solo un candidato puede tomar una oferta concurrentemente | `E-OFERTA-YA-TOMADA` |
 
 **Qué es `EXCLUDE USING gist`.** Es una generalización de `UNIQUE`. En lugar de "no
 puede haber dos filas con el mismo valor", dice "no puede haber dos filas en que *todas*
@@ -135,10 +137,10 @@ de tiempo que se traslapan (`&&`).
 - `tsrange(inicio, fin)` construye un rango `[inicio, fin)`, así que dos turnos seguidos no chocan.
 - La extensión `btree_gist` permite combinar `=` sobre texto con `&&` sobre rangos en el mismo índice GiST.
 
-**Qué queda solo en el dominio:**
-- el **tope semanal**, que es una suma; se protege con `SELECT … FOR UPDATE` (ADR-0005);
-- la **disponibilidad**;
-- la regla de **una reserva activa** y el límite de **6 h**, que dependen de "ahora".
+**Concurrencia y bloqueos transaccionales (ADR-0005):**
+- el **tope semanal** y el **control de marcas de asistencia** se protegen con `SELECT … FOR UPDATE` sobre `asistente`;
+- la regla de **una reserva activa** y el límite de **6 h por semana** se serializan por estudiante con `pg_advisory_xact_lock(hashtext('reserva:' || estudiante_id))`;
+- la ejecución de **tareas periódicas** en réplicas paralelas se coordina con `pg_try_advisory_xact_lock(hashtext('tarea:' || clave))`.
 
 ## 15.4 Índices
 
@@ -213,13 +215,18 @@ erDiagram
     }
 ```
 
+**Tablas auxiliares de historial, avisos y laboratorios del asistente:**
+
+| Tabla | Columnas principales | Propósito |
+|-------|----------------------|-----------|
+| `asistente_laboratorio` | `asistente_id`, `laboratorio_id` (PK compuesta) | Laboratorios declarados por el asistente al postularse (verificados al asignar turno, CU-07) |
+| `historial_tope` | `asistente_id`, `vigente_desde` (PK compuesta), `tope_semanal` | Historial de cambios de tope por fecha (CU-05) para el cálculo exacto en el cierre mensual (CU-19) |
+| `cambio_estado_maquina` | `id`, `maquina_id`, `estado`, `registrado_en`, `registrado_por` | Historial de cambios de estado de máquinas (CU-17) para calcular minutos fuera de servicio por semana en CU-18 |
+| `aviso` | `id`, `destinatario_id`, `mensaje`, `creado_en` | Persistencia compartida de avisos (`NotificadorPersistente`) para mantener la API sin estado en memoria (ADR-0015) |
+
 **Lo que queda en diseño.** CU-22 necesitaría una tabla
 `constancia_correccion (id, anio, mes → cierre_mensual, registrada_por, registrada_en,
 descripcion)`, sin triggers de inmutabilidad sobre el cierre porque **no lo modifica**.
-El reporte de uso (CU-18) cuenta el estado **actual** de las máquinas; para saber
-cuántas horas estuvo cada una fuera de servicio en una semana pasada haría falta un
-historial `cambio_maquina (maquina_id, estado, registrado_por, en)`. Es una mejora
-documentada.
 
 ## 15.6 Pruebas de la base
 
@@ -227,10 +234,11 @@ documentada.
 (`prueba_xxxxxxxx`), aplica `001_esquema.sql` y lo borra al terminar. Verifica:
 
 - el mapeo de filas a objetos del dominio;
-- las restricciones `EXCLUDE` de turnos y de máquina, *saltándose* el dominio a propósito;
+- las restricciones `EXCLUDE` de turnos, asistencias y máquinas, *saltándose* el dominio a propósito;
 - los triggers de inmutabilidad (UPDATE, INSERT tardío y TRUNCATE);
 - el rollback de lo no confirmado;
-- los **tres** casos de uso de punta a punta contra PostgreSQL real (asignar turno, reservar máquina y cerrar el mes).
+- los **tres** casos de uso de punta a punta contra PostgreSQL real (asignar turno, reservar máquina y cerrar el mes);
+- concurrencia real con hilos y barreras (`threading.Barrier`) para reservas del mismo estudiante (`pg_advisory_xact_lock`) y toma simultánea de una oferta (`UPDATE ... WHERE estado='PUBLICADA'`);
 - consultas que dependen de SQL propio de PostgreSQL: los turnos caídos (`inicio + interval '15 minutes'`, I-17);
 - que la marca de entrada se guarde también al insertar un turno (los turnos cubiertos de la demo);
 - CU-20: un tarifario nuevo cierra el abierto anterior y la restricción `tarifario_sin_vigencias_traslapadas` lo acepta.

@@ -152,7 +152,9 @@ class PoliticaDeAsignacion:
 
     def asignar(self, turno_id: str, asignado_por: str, solicitud: SolicitudDeAsignacion) -> Turno:
         self.verificar(solicitud)
-        if solicitud.asistente.declaro_disponible(solicitud.intervalo):
+        if solicitud.asistente.declaro_disponible(
+            solicitud.intervalo
+        ) and solicitud.asistente.declaro_laboratorio(solicitud.laboratorio_id):
             estado = EstadoTurno.CONFIRMADO
         else:
             estado = EstadoTurno.PENDIENTE_ACEPTACION

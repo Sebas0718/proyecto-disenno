@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 from compulab.dominio.comun.errores import DatoInvalido, TransicionInvalida
 from compulab.dominio.comun.validacion import de_tipo, texto_requerido
+
+
+def _es_fecha(valor: object, campo: str) -> date:
+    if not isinstance(valor, date) or isinstance(valor, datetime):
+        raise DatoInvalido(f"{campo} debe ser una fecha (date).")
+    return valor
 
 
 class EstadoConvocatoria(StrEnum):
@@ -27,10 +33,12 @@ class Convocatoria:
     ) -> None:
         self._id = texto_requerido(id, "id")
         self._semestre = texto_requerido(semestre, "semestre")
-        if fecha_cierre < fecha_apertura:
+        apertura = _es_fecha(fecha_apertura, "fecha_apertura")
+        cierre = _es_fecha(fecha_cierre, "fecha_cierre")
+        if cierre < apertura:
             raise DatoInvalido("La fecha de cierre no puede ser anterior a la de apertura.")
-        self._apertura = fecha_apertura
-        self._cierre = fecha_cierre
+        self._apertura = apertura
+        self._cierre = cierre
         self._estado = de_tipo(estado, EstadoConvocatoria, "estado")
 
     @property

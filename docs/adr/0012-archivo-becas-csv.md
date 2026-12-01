@@ -6,7 +6,7 @@
 "Generando el archivo que Becas acepta". El enunciado no especifica el formato.
 
 ## Decisión
-- Puerto `ExportadorPlanilla.exportar(cierre) -> str` (devuelve dónde quedó el archivo).
+- Puerto `ExportadorPlanilla` con `exportar(cierre) -> str`, `contenido(cierre) -> str`, `nombre_de_archivo(cierre) -> str` y `tipo_contenido() -> str`. Tanto la exportación al cerrar como la descarga HTTP pasan por este puerto.
 - Adaptador `ExportadorCsvBecas`. Formato:
   - UTF-8, separador coma, punto decimal;
   - una fila por asistente;

@@ -99,7 +99,8 @@ class TomarOferta:
             if asistente is None or not asistente.esta_activo:
                 raise AsistenteInactivo("Solo un asistente activo puede tomar una oferta de turno.")
             oferta = existente(
-                uow.ofertas.obtener(comando.oferta_id), f"la oferta {comando.oferta_id}"
+                uow.ofertas.obtener(comando.oferta_id, bloquear=True),
+                f"la oferta {comando.oferta_id}",
             )
             if not uow.turnos.trabaja_en(solicitante.id, oferta.laboratorio_id):
                 raise NoAutorizado(
@@ -107,7 +108,7 @@ class TomarOferta:
                     f"turnos en {oferta.laboratorio_id}."
                 )
             oferta.tomar(solicitante.id, ahora)
-            uow.ofertas.actualizar(oferta)
+            uow.ofertas.tomar_si_publicada(oferta)
             uow.confirmar()
 
         self._notificador.notificar(
@@ -163,7 +164,9 @@ class VencerOfertas:
         ahora = self._reloj.ahora()
         vencidas: list[OfertaDeTurno] = []
         with self._fabrica_uow() as uow:
-            for oferta in uow.ofertas.publicadas():
+            if not uow.intentar_bloqueo_tarea("vencer_ofertas"):
+                return 0
+            for oferta in uow.ofertas.activas_para_vencer():
                 if oferta.vencer(ahora):
                     uow.ofertas.actualizar(oferta)
                     vencidas.append(oferta)
@@ -174,6 +177,13 @@ class VencerOfertas:
             self._notificador.notificar(
                 o.ofrecido_por,
                 "Oferta de turno vencida",
-                f"Su oferta en {o.laboratorio_id} venció 24 h antes del turno sin ser tomada.",
+                f"Su oferta en {o.laboratorio_id} venció sin concretarse el cambio.",
             )
+            if o.candidato_id:
+                self._notificador.notificar(
+                    o.candidato_id,
+                    "Cambio de turno vencido",
+                    f"El cambio que tomó en {o.laboratorio_id} venció al iniciar el turno "
+                    "sin aprobación del coordinador.",
+                )
         return len(vencidas)

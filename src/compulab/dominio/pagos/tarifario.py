@@ -18,6 +18,9 @@ from compulab.dominio.comun.validacion import de_tipo, texto_requerido
 from compulab.dominio.horario.asistente import Categoria
 
 CIEN = Decimal(100)
+CENTESIMAS = Decimal("0.01")
+MAX_TARIFA = Decimal("9999999999.99")
+MAX_RECARGO = Decimal("999.99")
 
 
 class Tarifario:
@@ -46,12 +49,23 @@ class Tarifario:
         faltantes = set(Categoria) - set(tarifas_por_hora)
         if faltantes:
             raise DatoInvalido(f"Falta la tarifa de la categoría {sorted(faltantes)}.")
-        if any(t.monto <= 0 for t in tarifas_por_hora.values()):
-            raise DatoInvalido("Las tarifas por hora deben ser mayores que cero.")
+        if any(t.monto <= 0 or t.monto > MAX_TARIFA for t in tarifas_por_hora.values()):
+            raise DatoInvalido(
+                "Las tarifas por hora deben ser mayores que cero y menores a 10 000 000 000."
+            )
+        if any(t.monto != t.monto.quantize(CENTESIMAS) for t in tarifas_por_hora.values()):
+            raise DatoInvalido("Las tarifas por hora admiten como máximo dos decimales.")
         self._tarifas = dict(tarifas_por_hora)
-        if not isinstance(porcentaje_recargo, Decimal) or porcentaje_recargo < 0:
-            raise DatoInvalido("El porcentaje de recargo debe ser un Decimal no negativo.")
-        self._porcentaje_recargo = porcentaje_recargo
+        if (
+            not isinstance(porcentaje_recargo, Decimal)
+            or not porcentaje_recargo.is_finite()
+            or porcentaje_recargo < 0
+            or porcentaje_recargo > MAX_RECARGO
+        ):
+            raise DatoInvalido("El porcentaje de recargo debe ser un Decimal entre 0 y 999,99.")
+        if porcentaje_recargo != porcentaje_recargo.quantize(CENTESIMAS):
+            raise DatoInvalido("El porcentaje de recargo admite como máximo dos decimales.")
+        self._porcentaje_recargo = porcentaje_recargo.quantize(CENTESIMAS)
 
     @property
     def id(self) -> str:

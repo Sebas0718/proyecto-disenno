@@ -48,6 +48,9 @@ class ReservarMaquina:
             raise NoAutorizado("Solo los estudiantes de la Escuela pueden reservar máquinas.")
         ahora = self._reloj.ahora()
         with self._fabrica_uow() as uow:
+            # Bloqueo por estudiante: evita que dos peticiones simultáneas pasen
+            # "una activa a la vez" o las 6 h semanales (ADR-0005).
+            uow.reservas.bloquear_estudiante(estudiante.id)
             # Paso 5: la máquina existe.
             maquina = existente(
                 uow.maquinas.obtener(comando.maquina_id), f"la máquina {comando.maquina_id}"

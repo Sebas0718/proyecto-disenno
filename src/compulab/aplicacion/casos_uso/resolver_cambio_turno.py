@@ -22,8 +22,10 @@ from compulab.dominio.horario.oferta import EstadoOferta
 from compulab.dominio.horario.politica_asignacion import (
     AsistenteDebeEstarActivo,
     DentroDelTopeSemanal,
+    PoliticaDeAsignacion,
     SinTraslapes,
     SolicitudDeAsignacion,
+    TurnoDebeSerFuturo,
 )
 
 
@@ -46,10 +48,13 @@ class ResolverCambioTurno:
         self._directorio = directorio
         self._reloj = reloj
         self._notificador = notificador
-        self._reglas_candidato = (
-            AsistenteDebeEstarActivo(),
-            SinTraslapes(),
-            DentroDelTopeSemanal(),
+        self._politica = PoliticaDeAsignacion(
+            reglas=(
+                TurnoDebeSerFuturo(),
+                AsistenteDebeEstarActivo(),
+                SinTraslapes(),
+                DentroDelTopeSemanal(),
+            )
         )
 
     def ejecutar(self, comando: ResolverCambioTurnoComando) -> EstadoOferta:
@@ -57,7 +62,8 @@ class ResolverCambioTurno:
         ahora = self._reloj.ahora()
         with self._fabrica_uow() as uow:
             oferta = existente(
-                uow.ofertas.obtener(comando.oferta_id), f"la oferta {comando.oferta_id}"
+                uow.ofertas.obtener(comando.oferta_id, bloquear=True),
+                f"la oferta {comando.oferta_id}",
             )
             if not solicitante.puede_administrar_horario(oferta.laboratorio_id):
                 raise NoAutorizado(
@@ -79,8 +85,7 @@ class ResolverCambioTurno:
                     turnos_del_laboratorio=(),
                     ahora=ahora,
                 )
-                for regla in self._reglas_candidato:
-                    regla.verificar(solicitud)
+                self._politica.verificar(solicitud)
                 turno.reasignar(candidato.id)
                 uow.turnos.actualizar(turno)
             else:

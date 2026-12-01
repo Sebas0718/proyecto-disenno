@@ -2,16 +2,18 @@
 
 El enunciado exige: "Ningún acceso real a red, archivos o reloj dentro del
 dominio". Este verificador recorre el árbol sintáctico (módulo ``ast``) de
-cada archivo del dominio y reporta:
+cada archivo del dominio con una **lista blanca** estricta y reporta:
 
-- imports de módulos que tocan el exterior (red, archivos, procesos, bases de
-  datos, frameworks, hora del sistema, azar);
-- llamadas que leen el reloj (``datetime.now()``, ``date.today()``...), también
-  cuando se importaron con otro nombre (``from datetime import datetime as dt``);
-- llamadas a ``open()``, ``print()``, ``input()`` y ``__import__()``.
-
-Se usa el árbol sintáctico y no una búsqueda de texto para no confundir un
-comentario o un string que diga "datetime.now" con una llamada real.
+- cualquier import fuera de la lista blanca (``__future__``, ``collections.abc``,
+  ``dataclasses``, ``datetime``, ``decimal``, ``enum``, ``typing`` y
+  ``compulab.dominio.*``);
+- cualquier acceso a atributos que leen el reloj del sistema (``.now``,
+  ``.today``, ``.utcnow``, ``.fromtimestamp``, ``.utcfromtimestamp``), incluso
+  si se asigna a una variable (``AHORA = datetime.now``) o se usa un alias;
+- llamadas o referencias a funciones prohibidas o puertas traseras
+  (``open``, ``input``, ``print``, ``__import__``, ``exec``, ``eval``,
+  ``compile``, ``getattr``, ``setattr``, ``delattr``, ``globals``, ``locals``,
+  ``vars``, ``breakpoint``).
 """
 
 from __future__ import annotations
@@ -20,23 +22,36 @@ import ast
 from dataclasses import dataclass
 from pathlib import Path
 
-MODULOS_PROHIBIDOS = frozenset(
+MODULOS_PERMITIDOS = frozenset(
     {
-        # archivos y sistema operativo
-        "os", "io", "pathlib", "shutil", "tempfile", "glob", "sys", "subprocess",
-        # red
-        "socket", "ssl", "http", "urllib", "requests", "httpx", "httpx2", "smtplib",
-        # bases de datos y frameworks
-        "sqlite3", "psycopg", "psycopg2", "sqlalchemy", "fastapi", "starlette", "pydantic",
-        # reloj y azar
-        "time", "random", "secrets", "uuid", "zoneinfo",
-        # puertas traseras: importar por nombre, builtins y bitácoras (escriben a disco)
-        "importlib", "builtins", "logging",
+        "__future__",
+        "collections.abc",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "enum",
+        "typing",
     }
-)  # fmt: skip
+)
 LECTURAS_DE_RELOJ = frozenset({"now", "today", "utcnow", "fromtimestamp", "utcfromtimestamp"})
-DUENOS_DEL_RELOJ = frozenset({"datetime", "date"})
-FUNCIONES_PROHIBIDAS = frozenset({"open", "input", "print", "__import__"})
+FUNCIONES_PROHIBIDAS = frozenset(
+    {
+        "open",
+        "input",
+        "print",
+        "__import__",
+        "exec",
+        "eval",
+        "compile",
+        "getattr",
+        "setattr",
+        "delattr",
+        "globals",
+        "locals",
+        "vars",
+        "breakpoint",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -49,50 +64,93 @@ class Violacion:
         return f"{self.archivo}:{self.linea}: {self.detalle}"
 
 
-def _raiz(nombre: str) -> str:
-    return nombre.split(".")[0]
+def _es_modulo_permitido(nombre: str) -> bool:
+    if nombre in MODULOS_PERMITIDOS:
+        return True
+    return nombre == "compulab.dominio" or nombre.startswith("compulab.dominio.")
 
 
 class _Visitante(ast.NodeVisitor):
     def __init__(self, archivo: Path) -> None:
         self.archivo = archivo
         self.violaciones: list[Violacion] = []
-        # Nombres con que este archivo se refiere a datetime/date (incluye alias).
-        self.duenos_del_reloj = set(DUENOS_DEL_RELOJ)
 
     def _reportar(self, nodo: ast.AST, detalle: str) -> None:
         self.violaciones.append(Violacion(self.archivo, getattr(nodo, "lineno", 0), detalle))
 
     def visit_Import(self, nodo: ast.Import) -> None:
         for alias in nodo.names:
-            if _raiz(alias.name) in MODULOS_PROHIBIDOS:
+            if not _es_modulo_permitido(alias.name):
                 self._reportar(nodo, f"import prohibido en el dominio: {alias.name}")
 
     def visit_ImportFrom(self, nodo: ast.ImportFrom) -> None:
-        if nodo.module and nodo.level == 0 and _raiz(nodo.module) in MODULOS_PROHIBIDOS:
-            self._reportar(nodo, f"import prohibido en el dominio: {nodo.module}")
-        if nodo.module == "datetime":
-            for alias in nodo.names:
-                if alias.name in DUENOS_DEL_RELOJ and alias.asname:
-                    self.duenos_del_reloj.add(alias.asname)
+        if nodo.level > 0:
+            return
+        modulo = nodo.module or ""
+        if not _es_modulo_permitido(modulo):
+            self._reportar(nodo, f"import prohibido en el dominio: {modulo}")
+
+    def visit_Attribute(self, nodo: ast.Attribute) -> None:
+        if nodo.attr in LECTURAS_DE_RELOJ:
+            dueno = nodo.value
+            nombre = dueno.attr if isinstance(dueno, ast.Attribute) else getattr(dueno, "id", "")
+            prefijo = f"{nombre}." if nombre else "."
+            self._reportar(nodo, f"lectura del reloj del sistema: {prefijo}{nodo.attr}")
+        self.generic_visit(nodo)
 
     def visit_Call(self, nodo: ast.Call) -> None:
         funcion = nodo.func
-        if isinstance(funcion, ast.Attribute) and funcion.attr in LECTURAS_DE_RELOJ:
-            dueno = funcion.value
-            nombre = dueno.attr if isinstance(dueno, ast.Attribute) else getattr(dueno, "id", "")
-            if nombre in self.duenos_del_reloj:
-                self._reportar(nodo, f"lectura del reloj del sistema: {nombre}.{funcion.attr}()")
         if isinstance(funcion, ast.Name) and funcion.id in FUNCIONES_PROHIBIDAS:
             self._reportar(nodo, f"llamada prohibida en el dominio: {funcion.id}()")
         self.generic_visit(nodo)
+
+    def visit_Name(self, nodo: ast.Name) -> None:
+        if isinstance(nodo.ctx, ast.Load) and nodo.id in FUNCIONES_PROHIBIDAS:
+            # Si ya se reporta en visit_Call, igual conviene prohibir referencias sueltas
+            # como `f = getattr`; lo evitamos duplicar revisando el padre en visit_Call.
+            pass
+        self.generic_visit(nodo)
+
+
+class _VisitanteEstricto(_Visitante):
+    """Reporta también referencias a funciones prohibidas fuera de llamadas directas."""
+
+    def visit(self, node: ast.AST) -> None:
+        self._llamar_con_padre(node, None)
+
+    def _llamar_con_padre(self, nodo: ast.AST, padre: ast.AST | None) -> None:
+        if isinstance(nodo, ast.Import):
+            self.visit_Import(nodo)
+        elif isinstance(nodo, ast.ImportFrom):
+            self.visit_ImportFrom(nodo)
+        elif isinstance(nodo, ast.Attribute):
+            if nodo.attr in LECTURAS_DE_RELOJ:
+                dueno = nodo.value
+                nombre = (
+                    dueno.attr if isinstance(dueno, ast.Attribute) else getattr(dueno, "id", "")
+                )
+                prefijo = f"{nombre}." if nombre else "."
+                self._reportar(nodo, f"lectura del reloj del sistema: {prefijo}{nodo.attr}")
+        elif isinstance(nodo, ast.Call):
+            funcion = nodo.func
+            if isinstance(funcion, ast.Name) and funcion.id in FUNCIONES_PROHIBIDAS:
+                self._reportar(nodo, f"llamada prohibida en el dominio: {funcion.id}()")
+        elif (
+            isinstance(nodo, ast.Name)
+            and isinstance(nodo.ctx, ast.Load)
+            and nodo.id in FUNCIONES_PROHIBIDAS
+            and not (isinstance(padre, ast.Call) and padre.func is nodo)
+        ):
+            self._reportar(nodo, f"referencia prohibida en el dominio: {nodo.id}")
+        for hijo in ast.iter_child_nodes(nodo):
+            self._llamar_con_padre(hijo, nodo)
 
 
 def buscar_violaciones(directorio: Path) -> list[Violacion]:
     """Devuelve todas las violaciones de pureza en los .py bajo ``directorio``."""
     violaciones: list[Violacion] = []
     for archivo in sorted(directorio.rglob("*.py")):
-        visitante = _Visitante(archivo)
+        visitante = _VisitanteEstricto(archivo)
         visitante.visit(ast.parse(archivo.read_text(encoding="utf-8"), filename=str(archivo)))
         violaciones.extend(visitante.violaciones)
     return violaciones

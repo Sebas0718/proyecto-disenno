@@ -55,7 +55,11 @@ class ResolverPostulacion:
                     raise DatoInvalido(
                         "Para admitir debe indicar categoría y tope de horas semanales."
                     )
-                asistente = postulacion.admitir(comando.categoria, comando.tope_horas_semanales)
+                convocatoria = uow.convocatorias.obtener(postulacion.convocatoria_id)
+                semestre = convocatoria.semestre if convocatoria is not None else None
+                asistente = postulacion.admitir(
+                    comando.categoria, comando.tope_horas_semanales, semestre=semestre
+                )
                 if uow.asistentes.obtener(asistente.id) is None:
                     uow.asistentes.agregar(asistente)
                 else:

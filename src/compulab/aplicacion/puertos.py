@@ -18,6 +18,7 @@ from datetime import datetime
 from types import TracebackType
 from typing import Protocol, Self
 
+from compulab.dominio.comun.aviso import Aviso
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes
 from compulab.dominio.comun.usuario import Usuario
 from compulab.dominio.horario.asistente import Asistente
@@ -28,7 +29,7 @@ from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
 from compulab.dominio.reclutamiento.convocatoria import Convocatoria
 from compulab.dominio.reclutamiento.postulacion import Postulacion
-from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
+from compulab.dominio.reservas.laboratorio import CambioDeEstadoMaquina, Laboratorio, Maquina
 from compulab.dominio.reservas.reserva import Reserva
 
 # --- Servicios externos ----------------------------------------------------------
@@ -59,6 +60,12 @@ class ExportadorPlanilla(Protocol):
 
     def exportar(self, cierre: CierreMensual) -> str: ...
 
+    def contenido(self, cierre: CierreMensual) -> str: ...
+
+    def nombre_de_archivo(self, cierre: CierreMensual) -> str: ...
+
+    def tipo_contenido(self) -> str: ...
+
 
 # --- Repositorios ------------------------------------------------------------------
 
@@ -79,6 +86,12 @@ class RepositorioMaquinas(Protocol):
     def agregar(self, maquina: Maquina) -> None: ...
 
     def actualizar(self, maquina: Maquina) -> None: ...
+
+    def registrar_cambio_estado(self, cambio: CambioDeEstadoMaquina) -> None: ...
+
+    def cambios_estado_del_laboratorio(
+        self, laboratorio_id: str, hasta: datetime
+    ) -> list[CambioDeEstadoMaquina]: ...
 
 
 class RepositorioAsistentes(Protocol):
@@ -116,6 +129,18 @@ class RepositorioTurnos(Protocol):
 
     def confirmados_terminados(self, ahora: datetime) -> list[Turno]: ...
 
+    def pendientes_vencidos(self, ahora: datetime) -> list[Turno]:
+        """Pendientes de aceptación cuya hora de inicio ya pasó sin respuesta."""
+        ...
+
+    def con_entrada_abierta(self, asistente_id: str) -> list[Turno]:
+        """Turnos confirmados del asistente con entrada marcada y sin salida todavía."""
+        ...
+
+    def con_salida_olvidada(self, limite: datetime) -> list[Turno]:
+        """Confirmados con entrada marcada cuyo fin + margen ya venció (``fin <= limite``)."""
+        ...
+
     def caidos(self, ahora: datetime) -> list[Turno]:
         """Confirmados sin entrada cuya tolerancia ya pasó (``Turno.se_cayo``)."""
         ...
@@ -127,6 +152,10 @@ class RepositorioTurnos(Protocol):
 
 class RepositorioReservas(Protocol):
     def siguiente_id(self) -> str: ...
+
+    def bloquear_estudiante(self, estudiante_id: str) -> None:
+        """Serializa las reservas simultáneas de un mismo estudiante (ADR-0005)."""
+        ...
 
     def obtener(self, reserva_id: str) -> Reserva | None: ...
 
@@ -157,6 +186,8 @@ class RepositorioAsistencias(Protocol):
     def en(self, periodo: IntervaloTiempo) -> list[Asistencia]:
         """Asistencias cuya entrada cae dentro del periodo."""
         ...
+
+    def del_asistente_en(self, asistente_id: str, periodo: IntervaloTiempo) -> list[Asistencia]: ...
 
     def agregar(self, asistencia: Asistencia) -> None: ...
 
@@ -214,17 +245,29 @@ class RepositorioPostulaciones(Protocol):
 class RepositorioOfertas(Protocol):
     def siguiente_id(self) -> str: ...
 
-    def obtener(self, oferta_id: str) -> OfertaDeTurno | None: ...
+    def obtener(self, oferta_id: str, *, bloquear: bool = False) -> OfertaDeTurno | None: ...
 
     def activas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]: ...
+
+    def activas_del_asistente(self, asistente_id: str) -> list[OfertaDeTurno]: ...
 
     def por_turno(self, turno_id: str) -> OfertaDeTurno | None: ...
 
     def publicadas(self) -> list[OfertaDeTurno]: ...
 
+    def activas_para_vencer(self) -> list[OfertaDeTurno]: ...
+
     def agregar(self, oferta: OfertaDeTurno) -> None: ...
 
     def actualizar(self, oferta: OfertaDeTurno) -> None: ...
+
+    def tomar_si_publicada(self, oferta: OfertaDeTurno) -> None: ...
+
+
+class RepositorioAvisos(Protocol):
+    def agregar(self, aviso: Aviso) -> None: ...
+
+    def de(self, destinatario_id: str, limite: int = 10) -> list[Aviso]: ...
 
 
 # --- Unidad de trabajo ---------------------------------------------------------------
@@ -255,6 +298,11 @@ class UnidadDeTrabajo(Protocol):
     convocatorias: RepositorioConvocatorias
     postulaciones: RepositorioPostulaciones
     ofertas: RepositorioOfertas
+    avisos: RepositorioAvisos
+
+    def intentar_bloqueo_tarea(self, clave: str) -> bool:
+        """Toma un candado no bloqueante para tareas periódicas en múltiples réplicas."""
+        ...
 
     def __enter__(self) -> Self: ...
 

@@ -178,3 +178,129 @@ def test_tarifas_nuevas_cierran_el_tarifario_abierto_de_la_demo(con_demo):
     with con_demo() as uow:
         vigencias = {t.id: t.vigente_hasta for t in uow.tarifarios.todos()}
     assert vigencias == {"TAR-DEMO": date(2026, 12, 31), nuevo.id: None}
+
+
+def test_restriccion_asistencia_sin_traslape_del_asistente(con_demo):
+    """La restricción EXCLUDE en PostgreSQL impide dos asistencias simultáneas."""
+    from compulab.dominio.comun.errores import AsistenciaTraslapada
+    from compulab.dominio.pagos.asistencia import Asistencia
+
+    dia_prueba = date(2026, 11, 22)  # domingo: sin turnos en demo
+    t1 = Turno(
+        "T-ASIS-1", "LAB-1", "A-01",
+        IntervaloTiempo.en_dia(dia_prueba, time(8), time(10)),
+        EstadoTurno.CUBIERTO, "CL-1", datetime.combine(dia_prueba, time(8)),
+    )  # fmt: skip
+    t2 = Turno(
+        "T-ASIS-2", "LAB-2", "A-01",
+        IntervaloTiempo.en_dia(dia_prueba, time(10), time(12)),
+        EstadoTurno.CUBIERTO, "SOP-1", datetime.combine(dia_prueba, time(10)),
+    )  # fmt: skip
+    with con_demo() as uow:
+        uow.turnos.agregar(t1)
+        uow.turnos.agregar(t2)
+        uow.asistencias.agregar(
+            Asistencia(
+                "AS-C2-1", t1.id, "A-01", t1.intervalo.inicio,
+                datetime.combine(dia_prueba, time(8)), datetime.combine(dia_prueba, time(10)),
+            )
+        )  # fmt: skip
+        uow.confirmar()
+
+    with pytest.raises(AsistenciaTraslapada), con_demo() as uow:
+        uow.asistencias.agregar(
+            Asistencia(
+                "AS-C2-2", t2.id, "A-01", t2.intervalo.inicio,
+                datetime.combine(dia_prueba, time(9)), datetime.combine(dia_prueba, time(11)),
+            )
+        )  # fmt: skip
+
+
+def test_reservas_concurrentes_del_mismo_estudiante_solo_crean_una(con_demo):
+    """El advisory lock por estudiante impide dos reservas activas a la vez."""
+    import threading
+
+    from compulab.aplicacion.casos_uso.reservar_maquina import (
+        ReservarMaquina,
+        ReservarMaquinaComando,
+    )
+    from compulab.dominio.comun.errores import ReservaActivaExistente
+
+    lunes = date(2026, 11, 16)
+    caso = ReservarMaquina(
+        con_demo, DirectorioEnMemoria(usuarios_demo()), RelojFijo(datetime(2026, 11, 13, 9, 0))
+    )
+    barrera = threading.Barrier(2)
+    resultados: list[str] = []
+
+    def intentar(maquina_id: str, hora_inicio: int) -> None:
+        barrera.wait()
+        try:
+            caso.ejecutar(
+                ReservarMaquinaComando(
+                    "E-01",
+                    maquina_id,
+                    datetime.combine(lunes, time(hora_inicio)),
+                    datetime.combine(lunes, time(hora_inicio + 1)),
+                )
+            )
+            resultados.append("OK")
+        except ReservaActivaExistente:
+            resultados.append("BLOQUEADA")
+
+    h1 = threading.Thread(target=intentar, args=("M-L1-01", 8))
+    h2 = threading.Thread(target=intentar, args=("M-L1-02", 9))
+    h1.start()
+    h2.start()
+    h1.join()
+    h2.join()
+    assert sorted(resultados) == ["BLOQUEADA", "OK"]
+
+
+def test_tomar_oferta_concurrente_solo_gana_el_primero(con_demo):
+    """Dos asistentes tomando la misma oferta a la vez; solo uno gana."""
+    import threading
+
+    from compulab.aplicacion.casos_uso.ofertar_turno import (
+        OfrecerTurno,
+        OfrecerTurnoComando,
+        TomarOferta,
+        TomarOfertaComando,
+    )
+    from compulab.dominio.comun.errores import OfertaYaTomada
+
+    reloj = RelojFijo(datetime(2026, 11, 13, 9, 0))
+    directorio = DirectorioEnMemoria(usuarios_demo())
+    notificador = NotificadorEspia()
+
+    with con_demo() as uow:
+        turno_a1 = next(
+            t
+            for t in uow.turnos.del_laboratorio_en(
+                "LAB-1", IntervaloTiempo.en_dia(date(2026, 11, 16), time(0), time(23))
+            )
+            if t.asistente_id == "A-01"
+        )
+    oferta = OfrecerTurno(con_demo, directorio, reloj).ejecutar(
+        OfrecerTurnoComando("A-01", turno_a1.id)
+    )
+
+    tomar = TomarOferta(con_demo, directorio, reloj, notificador)
+    barrera = threading.Barrier(2)
+    resultados: list[str] = []
+
+    def intentar(asistente_id: str) -> None:
+        barrera.wait()
+        try:
+            tomar.ejecutar(TomarOfertaComando(asistente_id, oferta.id))
+            resultados.append("OK")
+        except OfertaYaTomada:
+            resultados.append("RECHAZADA")
+
+    h1 = threading.Thread(target=intentar, args=("A-02",))
+    h2 = threading.Thread(target=intentar, args=("A-03",))
+    h1.start()
+    h2.start()
+    h1.join()
+    h2.join()
+    assert sorted(resultados) == ["OK", "RECHAZADA"]

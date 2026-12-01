@@ -36,7 +36,23 @@ CREATE TABLE asistente (
     categoria             text NOT NULL CHECK (categoria IN ('A', 'B')),
     tope_horas_semanales  numeric(5, 2) NOT NULL
                           CHECK (tope_horas_semanales > 0 AND tope_horas_semanales <= 168),
-    estado                text NOT NULL CHECK (estado IN ('ACTIVO', 'RENUNCIO', 'DADO_DE_BAJA'))
+    estado                text NOT NULL
+                          CHECK (estado IN ('ACTIVO', 'RENUNCIO', 'DADO_DE_BAJA', 'FINALIZADO')),
+    semestre              text
+);
+
+CREATE TABLE asistente_laboratorio (
+    asistente_id    text NOT NULL REFERENCES asistente (id) ON DELETE CASCADE,
+    laboratorio_id  text NOT NULL REFERENCES laboratorio (id),
+    PRIMARY KEY (asistente_id, laboratorio_id)
+);
+
+CREATE TABLE historial_tope (
+    asistente_id   text NOT NULL REFERENCES asistente (id) ON DELETE CASCADE,
+    vigente_desde  date NOT NULL,
+    tope_horas     numeric(5, 2) NOT NULL
+                   CHECK (tope_horas > 0 AND tope_horas <= 168),
+    PRIMARY KEY (asistente_id, vigente_desde)
 );
 
 CREATE TABLE bloque_disponible (
@@ -61,7 +77,10 @@ CREATE TABLE turno (
     inicio          timestamp NOT NULL,
     fin             timestamp NOT NULL,
     estado          text NOT NULL
-                    CHECK (estado IN ('PENDIENTE_ACEPTACION', 'CONFIRMADO', 'RECHAZADO', 'SIN_ASIGNAR', 'CUBIERTO', 'NO_CUBIERTO')),
+                    CHECK (estado IN (
+                        'PENDIENTE_ACEPTACION', 'CONFIRMADO', 'RECHAZADO',
+                        'SIN_ASIGNAR', 'CANCELADO', 'CUBIERTO', 'NO_CUBIERTO'
+                    )),
     entrada_real    timestamp,
     CHECK (fin > inicio),
     CHECK (inicio::date = fin::date),
@@ -69,11 +88,11 @@ CREATE TABLE turno (
     -- en ningún laboratorio ni campus.
     CONSTRAINT turno_sin_traslape_del_asistente
         EXCLUDE USING gist (asistente_id WITH =, tsrange(inicio, fin) WITH &&)
-        WHERE (estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR')),
+        WHERE (estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR', 'CANCELADO')),
     -- "Exactamente una persona responsable": un laboratorio no tiene dos turnos a la vez.
     CONSTRAINT turno_un_responsable_por_laboratorio
         EXCLUDE USING gist (laboratorio_id WITH =, tsrange(inicio, fin) WITH &&)
-        WHERE (estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR'))
+        WHERE (estado NOT IN ('RECHAZADO', 'SIN_ASIGNAR', 'CANCELADO'))
 );
 
 CREATE INDEX turno_por_asistente ON turno (asistente_id, inicio);
@@ -115,7 +134,10 @@ CREATE TABLE asistencia (
     entrada            timestamp NOT NULL,
     salida             timestamp NOT NULL,
     CHECK (salida > entrada),
-    CHECK (entrada::date = salida::date)
+    CHECK (entrada::date = salida::date),
+    -- Un asistente no puede registrar dos asistencias simultáneas.
+    CONSTRAINT asistencia_sin_traslape_del_asistente
+        EXCLUDE USING gist (asistente_id WITH =, tsrange(entrada, salida) WITH &&)
 );
 
 CREATE INDEX asistencia_por_entrada ON asistencia (entrada);
@@ -272,3 +294,29 @@ CREATE TABLE oferta_turno (
                     ),
     candidato_id    text REFERENCES asistente (id)
 );
+
+-- --------------------------------------------------------------------------
+-- Historial de estado de máquinas (RF-22 / CU-18)
+-- --------------------------------------------------------------------------
+CREATE TABLE cambio_estado_maquina (
+    id              bigserial PRIMARY KEY,
+    maquina_id      text NOT NULL REFERENCES maquina (id) ON DELETE CASCADE,
+    estado          text NOT NULL CHECK (estado IN ('EN_SERVICIO', 'FUERA_DE_SERVICIO')),
+    registrado_por  text NOT NULL,
+    en              timestamp NOT NULL
+);
+
+CREATE INDEX cambio_estado_por_maquina ON cambio_estado_maquina (maquina_id, en);
+
+-- --------------------------------------------------------------------------
+-- Avisos persistentes (API sin estado, ADR-0015)
+-- --------------------------------------------------------------------------
+CREATE TABLE aviso (
+    id               bigserial PRIMARY KEY,
+    destinatario_id  text NOT NULL,
+    asunto           text NOT NULL,
+    mensaje          text NOT NULL,
+    creado_en        timestamp NOT NULL
+);
+
+CREATE INDEX aviso_por_destinatario ON aviso (destinatario_id, id DESC);

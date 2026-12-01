@@ -65,6 +65,15 @@ class ExportadorCsvBecas:
 
     def exportar(self, cierre: CierreMensual) -> str:
         self._directorio.mkdir(parents=True, exist_ok=True)
-        ruta = self._directorio / nombre_de_archivo(cierre)
-        ruta.write_text(contenido_csv(cierre), encoding="utf-8")
+        ruta = self._directorio / self.nombre_de_archivo(cierre)
+        ruta.write_text(self.contenido(cierre), encoding="utf-8")
         return str(ruta)
+
+    def contenido(self, cierre: CierreMensual) -> str:
+        return contenido_csv(cierre)
+
+    def nombre_de_archivo(self, cierre: CierreMensual) -> str:
+        return nombre_de_archivo(cierre)
+
+    def tipo_contenido(self) -> str:
+        return "text/csv; charset=utf-8"

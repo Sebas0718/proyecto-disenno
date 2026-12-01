@@ -40,7 +40,7 @@ export async function mostrar(contenedor, { yo, refrescarAvisos }) {
     encabezado(`Horario · ${laboratorio.nombre}`, `${laboratorio.campus} · semana ${horario.semana}`,
       navegacionSemana({ lunes, hoy, alCambiar: (fecha) => { estado.fecha = fecha; recargar(); } }, selectorLab)),
     el("div", { clase: "columnas" },
-      tarjeta({ etiqueta: "Turnos de la semana" }, vistaSemana(lunes, horario.turnos, hoy)),
+      tarjeta({ etiqueta: "Turnos de la semana" }, vistaSemana(lunes, horario.turnos, hoy, yo.ahora, recargar, refrescarAvisos)),
       el("div", { clase: "formulario" },
         tarjeta({ etiquetadaPor: "titulo-asignar" },
           formularioAsignar(lunes, hoy, asistentes, async (datos) => {
@@ -60,7 +60,7 @@ export async function mostrar(contenedor, { yo, refrescarAvisos }) {
   );
 }
 
-function vistaSemana(lunes, turnos, hoy) {
+function vistaSemana(lunes, turnos, hoy, ahoraIso, recargar, refrescarAvisos) {
   return el("div", { clase: "semana" },
     DIAS.map((nombre, i) => {
       const fecha = sumarDias(lunes, i);
@@ -69,11 +69,31 @@ function vistaSemana(lunes, turnos, hoy) {
       return el("div", { clase: `dia ${iso === isoFecha(hoy) ? "dia--hoy" : ""}` },
         el("div", { clase: "dia__titulo" }, `${nombre} ${fecha.getDate()}`),
         del_dia.length
-          ? del_dia.map((t) =>
-              el("div", { clase: `turno ${t.estado === "PENDIENTE_ACEPTACION" || t.estado === "SIN_ASIGNAR" ? "turno--pendiente" : ""} ${t.estado === "RECHAZADO" ? "turno--rechazado" : ""}` },
+          ? del_dia.map((t) => {
+              const cancelable =
+                (t.estado === "CONFIRMADO" || t.estado === "PENDIENTE_ACEPTACION") &&
+                !t.entrada_real &&
+                t.inicio > ahoraIso;
+              return el("div", { clase: `turno ${t.estado === "PENDIENTE_ACEPTACION" || t.estado === "SIN_ASIGNAR" ? "turno--pendiente" : ""} ${t.estado === "RECHAZADO" || t.estado === "CANCELADO" ? "turno--rechazado" : ""}` },
                 el("strong", {}, `${hora(t.inicio)}–${hora(t.fin)}`),
                 t.asistente_nombre, " ",
-                t.estado !== "CONFIRMADO" ? insigniaEstado(t.estado) : null))
+                t.estado !== "CONFIRMADO" ? insigniaEstado(t.estado) : null,
+                cancelable
+                  ? el("div", { style: "margin-top:0.25rem" },
+                      botonAccion("Cancelar", async () => {
+                        const ok = await confirmar(
+                          "¿Cancelar este turno?",
+                          `Se retirará el turno de ${t.asistente_nombre} (${hora(t.inicio)}–${hora(t.fin)}) y se cancelarán las reservas activas de esa franja.`,
+                          "Cancelar turno",
+                        );
+                        if (!ok) return;
+                        const r = await api.cancelarTurno(t.id);
+                        avisar("Turno cancelado", `Se cancelaron ${r.reservas_canceladas} reservas asociadas.`);
+                        await refrescarAvisos();
+                        await recargar();
+                      }, { clase: "boton boton--fantasma", style: "min-height:32px; padding:0.2rem 0.5rem; font-size:0.78rem" }))
+                  : null);
+            })
           : el("span", { clase: "ayuda" }, "Cerrado"));
     }));
 }
@@ -228,10 +248,10 @@ function panelSinCubrir(turnos) {
 function panelReporteUso(reporte) {
   return tarjeta({ titulo: "Uso de máquinas (semana)" },
     el("p", { clase: "ayuda" },
-      `En servicio: ${reporte.en_servicio} · Fuera de servicio: ${reporte.fuera_de_servicio}.`),
+      `Sin fallos: ${reporte.en_servicio} · Estuvieron fuera de servicio: ${reporte.fuera_de_servicio}.`),
     lista(reporte.maquinas, (m) =>
       el("li", { clase: "lista__item" },
-        el("span", {}, el("strong", {}, m.codigo), " · ", m.en_servicio ? "En servicio" : "Fuera de servicio"),
+        el("span", {}, el("strong", {}, m.codigo), " · ", m.estuvo_fuera_de_servicio ? `Fuera (${horas(m.horas_fuera_de_servicio)})` : "En servicio"),
         el("span", { clase: "ayuda" }, `Res: ${horas(m.horas_reservadas)} · Uso: ${horas(m.horas_usadas)}`)),
     "Sin máquinas."));
 }

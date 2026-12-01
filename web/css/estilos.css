@@ -146,10 +146,12 @@ p { margin: 0 0 0.75rem; }
 /* --- Formularios ------------------------------------------------------------- */
 .formulario { display: grid; gap: 0.85rem; }
 .fila { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-.grupo { display: grid; gap: 0.3rem; }
+.grupo { display: grid; gap: 0.3rem; min-width: 0; }
 .grupo label { font-weight: 600; font-size: 0.9rem; }
 .campo {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--borde);
@@ -190,7 +192,7 @@ p { margin: 0 0 0.75rem; }
 /* --- Horario semanal ------------------------------------------------------------ */
 .semana { display: grid; gap: 0.5rem; grid-template-columns: 1fr; }
 @media (min-width: 700px) { .semana { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
-.dia { background: var(--superficie-2); border-radius: 8px; padding: 0.5rem; min-height: 5rem; }
+.dia { background: var(--superficie-2); border-radius: 8px; padding: 0.5rem; min-height: 5rem; min-width: 0; overflow: hidden; }
 .dia__titulo { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.4rem; }
 .dia--hoy { outline: 2px solid var(--primario); }
 .turno {
@@ -201,8 +203,11 @@ p { margin: 0 0 0.75rem; }
   padding: 0.35rem 0.45rem;
   margin-bottom: 0.35rem;
   font-size: 0.85rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .turno strong { display: block; }
+.turno .insignia { max-width: 100%; white-space: normal; line-height: 1.2; }
 .turno--pendiente { border-left-color: var(--aviso); border-style: dashed; border-left-style: solid; }
 .turno--rechazado { border-left-color: var(--peligro); opacity: 0.6; text-decoration: line-through; }
 

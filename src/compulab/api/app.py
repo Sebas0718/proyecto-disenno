@@ -52,7 +52,10 @@ from compulab.aplicacion.casos_uso.abrir_convocatoria import AbrirConvocatoriaCo
 from compulab.aplicacion.casos_uso.asignar_turno import AsignarTurnoComando
 from compulab.aplicacion.casos_uso.baja_asistente import BajaAsistenteComando
 from compulab.aplicacion.casos_uso.cambiar_estado_maquina import CambiarEstadoMaquinaComando
+from compulab.aplicacion.casos_uso.cancelar_reserva import CancelarReservaComando
+from compulab.aplicacion.casos_uso.cancelar_turno import CancelarTurnoComando
 from compulab.aplicacion.casos_uso.cerrar_mes import CerrarMesComando
+from compulab.aplicacion.casos_uso.cerrar_semestre import CerrarSemestreComando
 from compulab.aplicacion.casos_uso.configurar_tarifario import ConfigurarTarifarioComando
 from compulab.aplicacion.casos_uso.corregir_tope import CorregirTopeComando
 from compulab.aplicacion.casos_uso.marcar_asistencia import MarcarAsistenciaComando
@@ -78,7 +81,6 @@ from compulab.dominio.comun.errores import (
 from compulab.dominio.comun.tiempo import Mes, SemanaISO
 from compulab.dominio.comun.usuario import Usuario
 from compulab.dominio.horario.disponibilidad import BloqueDisponible, DiaSemana
-from compulab.infraestructura.exportador_csv import contenido_csv, nombre_de_archivo
 
 registro = logging.getLogger("compulab.api")
 
@@ -156,7 +158,7 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
             "ahora": contenedor.reloj.ahora().isoformat(),
             "avisos": [
                 {"asunto": n.asunto, "mensaje": n.mensaje}
-                for n in contenedor.notificador.de(usuario.id)[:10]
+                for n in consultas.avisos_de(usuario.id, 10)
             ],
         }
 
@@ -262,10 +264,31 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
         )
         return {"estado": estado.value}
 
+    @app.post("/api/turnos/{turno_id}/cancelar")
+    def cancelar_turno(turno_id: str, usuario: Solicitante) -> dict[str, Any]:
+        res = contenedor.cancelar_turno.ejecutar(CancelarTurnoComando(usuario.id, turno_id))
+        return {"turno_id": res.turno_id, "reservas_canceladas": res.reservas_canceladas}
+
     @app.get("/api/mis-reservas")
     def mis_reservas(usuario: Solicitante) -> list[dict[str, Any]]:
         hoy = contenedor.reloj.ahora().date()
         return [reserva_json(r) for r in consultas.reservas_del_estudiante(usuario.id, hoy)]
+
+    @app.post("/api/reservas/{reserva_id}/cancelar")
+    def cancelar_reserva(reserva_id: str, usuario: Solicitante) -> dict[str, str]:
+        estado = contenedor.cancelar_reserva.ejecutar(
+            CancelarReservaComando(usuario.id, reserva_id)
+        )
+        return {"estado": estado.value}
+
+    @app.post("/api/semestres/{semestre}/cierre")
+    def cerrar_semestre(semestre: str, usuario: Solicitante) -> dict[str, Any]:
+        res = contenedor.cerrar_semestre.ejecutar(CerrarSemestreComando(usuario.id, semestre))
+        return {
+            "semestre": res.semestre,
+            "asistentes_finalizados": res.asistentes_finalizados,
+            "turnos_liberados": res.turnos_liberados,
+        }
 
     # --- Cierre de mes (CU-19) ----------------------------------------------------
     @app.get("/api/cierres")
@@ -288,17 +311,16 @@ def crear_app(contenedor: Contenedor, liberar_en_segundo_plano: bool = True) -> 
 
     @app.get("/api/cierres/{anio}/{mes}/archivo")
     def archivo_becas(anio: int, mes: int, usuario: Solicitante) -> Response:
-        """El CSV se regenera desde el cierre guardado: el cierre es inmutable, así
-        que el archivo siempre es el mismo, y cualquier réplica lo puede servir."""
+        """El archivo se regenera por el puerto ``ExportadorPlanilla`` desde el cierre guardado:
+        el cierre es inmutable, así que cualquier réplica sirve exactamente el mismo archivo."""
         encontrado = consultas.cierre(usuario, Mes(anio, mes))
         if encontrado is None:
             raise NoEncontrado(f"El mes {anio}-{mes:02d} no está cerrado.")
+        nombre = contenedor.exportador.nombre_de_archivo(encontrado)
         return Response(
-            content=contenido_csv(encontrado),
-            media_type="text/csv; charset=utf-8",
-            headers={
-                "Content-Disposition": f'attachment; filename="{nombre_de_archivo(encontrado)}"'
-            },
+            content=contenedor.exportador.contenido(encontrado),
+            media_type=contenedor.exportador.tipo_contenido(),
+            headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
         )
 
     @app.get("/api/tarifarios")

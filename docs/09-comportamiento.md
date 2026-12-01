@@ -164,19 +164,25 @@ stateDiagram-v2
     [*] --> PENDIENTE_ACEPTACION: asignar() fuera de la disponibilidad
     PENDIENTE_ACEPTACION --> CONFIRMADO: aceptar(ahora) [el asistente del turno, activo, antes de que empiece]
     PENDIENTE_ACEPTACION --> RECHAZADO: rechazar() [solo el asistente] / avisar al coordinador
+    PENDIENTE_ACEPTACION --> NO_CUBIERTO: marcar_no_cubierto() [terminó sin aceptación] / avisar al coordinador
+    PENDIENTE_ACEPTACION --> CANCELADO: cancelar(ahora) [futuro, por coordinador]
     RECHAZADO --> [*]
-    CONFIRMADO --> SIN_ASIGNAR: marcar_sin_asignar() · renuncia o baja (CU-06) / avisar al coordinador, cancelar reservas
-    PENDIENTE_ACEPTACION --> SIN_ASIGNAR: marcar_sin_asignar() · renuncia o baja (CU-06)
+    CONFIRMADO --> SIN_ASIGNAR: marcar_sin_asignar() · renuncia, baja o fin de semestre (CU-06/CU-06b) / avisar, cancelar reservas
+    PENDIENTE_ACEPTACION --> SIN_ASIGNAR: marcar_sin_asignar() · renuncia, baja o fin de semestre (CU-06/CU-06b)
+    CONFIRMADO --> CANCELADO: cancelar(ahora) [futuro, sin entrada, por coordinador] (CU-07b) / cancelar reservas
     SIN_ASIGNAR --> [*]: el coordinador asigna la franja a otra persona (turno nuevo, CU-07)
-    CONFIRMADO --> CONFIRMADO: reasignar() · cambio de turno aprobado (CU-11)
-    CONFIRMADO --> CUBIERTO: registrar_salida() [hubo entrada] / crea la Asistencia (CU-13)
+    CANCELADO --> [*]
+    CONFIRMADO --> CONFIRMADO: reasignar() · cambio de turno aprobado (CU-11, solo antes de iniciar)
+    CONFIRMADO --> CUBIERTO: registrar_salida() [entrada en ventana, salida ≤ fin + 15 min] / crea Asistencia (CU-13)
+    CONFIRMADO --> CUBIERTO: cerrar_salida_olvidada() [ahora > fin + 15 min con entrada abierta] / crea Asistencia y avisa
     CONFIRMADO --> NO_CUBIERTO: marcar_no_cubierto() [terminó sin entrada] / avisar al coordinador (CU-13)
     CUBIERTO --> [*]
     NO_CUBIERTO --> [*]
 ```
 
-- **SIN_ASIGNAR** es el turno "sin asignar" de CU-14: conserva quién lo tenía, pero ya no abre el laboratorio ni ocupa el tiempo del asistente (I-16). Por eso las restricciones `EXCLUDE` de la base ignoran los turnos RECHAZADO y SIN_ASIGNAR.
+- **SIN_ASIGNAR y CANCELADO** ya no abren el laboratorio ni ocupan el tiempo del asistente (I-16). Por eso las restricciones `EXCLUDE` de la base ignoran los turnos `RECHAZADO`, `SIN_ASIGNAR` y `CANCELADO`.
 - **Turno caído (I-17)** no es un estado. Si a los 15 minutos del inicio un turno CONFIRMADO no tiene entrada (`se_cayo(ahora)`), la tarea periódica cancela las reservas de su franja y avisa a cada estudiante. Desde ese momento el laboratorio se considera cerrado para reservar en esa franja (`abre_el_laboratorio(ahora)` es falso). El turno sigue CONFIRMADO: si el asistente llega tarde y marca entrada, el laboratorio vuelve a abrir; si no llega, al terminar pasa a NO_CUBIERTO.
+- **Ventana de marca y salida olvidada:** `registrar_entrada(ahora)` exige `inicio − 15 min ≤ ahora < fin` y que el asistente no tenga otra entrada abierta ni asistencia traslapada; `registrar_salida(ahora)` exige `entrada < ahora ≤ fin + 15 min`. Si el asistente olvida marcar salida y pasa `fin + 15 min`, la tarea periódica cierra el turno a la hora programada de fin (`cerrar_salida_olvidada`).
 - **Asistente de turno (I-18):** `esta_en_curso(ahora)` es verdadero mientras el turno está CONFIRMADO y `inicio ≤ ahora < fin`. Es lo que se pide para marcar una máquina fuera de servicio (CU-17).
 
 ## 9.6 Estados · Reserva
@@ -186,7 +192,7 @@ stateDiagram-v2
     [*] --> ACTIVA: reservar()
     ACTIVA --> EN_USO: registrar_llegada(ahora) [inicio ≤ ahora < inicio + 15 min]
     ACTIVA --> LIBERADA: liberar_por_ausencia(ahora) [ahora ≥ inicio + 15 min]
-    ACTIVA --> CANCELADA: cancelar() · máquina fuera de servicio · turno caído
+    ACTIVA --> CANCELADA: cancelar() · estudiante (CU-16c) · máquina fuera de servicio · turno caído o cancelado
     EN_USO --> [*]: termina la franja
     LIBERADA --> [*]
     CANCELADA --> [*]
@@ -200,18 +206,22 @@ stateDiagram-v2
       [*] --> ACTIVO: admitir (CU-04)
       ACTIVO --> RENUNCIO: renunciar()
       ACTIVO --> DADO_DE_BAJA: dar_de_baja()
+      ACTIVO --> FINALIZADO: finalizar_semestre() (CU-06b)
     }
     state Maquina {
       [*] --> EN_SERVICIO
-      EN_SERVICIO --> FUERA_DE_SERVICIO: marcar_fuera_de_servicio() / cancelar reservas futuras
-      FUERA_DE_SERVICIO --> EN_SERVICIO: marcar_reparada()
+      EN_SERVICIO --> FUERA_DE_SERVICIO: marcar_fuera_de_servicio() / cancelar reservas futuras, registrar historial
+      FUERA_DE_SERVICIO --> EN_SERVICIO: marcar_reparada() / registrar historial
     }
     state OfertaDeTurno {
       [*] --> PUBLICADA: ofrecer (CU-09) [turno propio, confirmado y futuro; una oferta activa por turno]
-      PUBLICADA --> TOMADA: tomar (CU-10) [asistente activo del mismo laboratorio (I-19), no quien la ofreció, hasta 24 h antes]
-      PUBLICADA --> RETIRADA: retirar [solo quien la ofreció]
+      PUBLICADA --> TOMADA: tomar (CU-10) [asistente activo del mismo laboratorio (I-19), hasta 24 h antes]
+      PUBLICADA --> RETIRADA: retirar [titular] · cancelar_por_baja()
       PUBLICADA --> VENCIDA: vencer · 24 h antes del turno (tarea periódica, CU-12)
-      TOMADA --> APROBADA: aprobar (CU-11) [candidato activo, sin traslape y dentro del tope] / reasignar el turno
+      TOMADA --> PUBLICADA: liberar_candidato() [baja del candidato antes de 24 h]
+      TOMADA --> RETIRADA: cancelar_por_baja() [baja del titular o cancelación del turno]
+      TOMADA --> VENCIDA: vencer [si el turno ya empezó sin resolverse]
+      TOMADA --> APROBADA: aprobar (CU-11) [turno futuro, candidato activo, sin traslape y dentro del tope] / reasignar turno
       TOMADA --> RECHAZADA: rechazar (CU-11, sin razón)
     }
 ```
@@ -239,6 +249,6 @@ stateDiagram-v2
 
 Pasada su fecha de cierre, una convocatoria **ya no recibe postulaciones** aunque siga
 ABIERTA (`esta_abierta_en(fecha)`); pasa a CERRADA cuando se abre la siguiente. Al aprobar
-una oferta, `ResolverCambioTurno` **reutiliza** las reglas `AsistenteDebeEstarActivo`,
-`SinTraslapes` y `DentroDelTopeSemanal` de la política de asignación (ver
-[10-patrones.md](10-patrones.md)).
+una oferta, `ResolverCambioTurno` **reutiliza** las reglas `TurnoDebeSerFuturo`,
+`AsistenteDebeEstarActivo`, `SinTraslapes` y `DentroDelTopeSemanal` de la política de
+asignación (ver [10-patrones.md](10-patrones.md)).

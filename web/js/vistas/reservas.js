@@ -80,8 +80,24 @@ export async function mostrar(contenedor, contexto) {
     formulario.replaceChildren(formularioReserva(ocupacion, desde, recargar));
   }
 
+  const misReservasTarjeta = tarjeta({ titulo: "Mis reservas", id: "mis-reservas" },
+    lista(mias, (r) =>
+      el("li", {}, el("strong", {}, `${fechaCorta(r.inicio)} ${hora(r.inicio)}–${hora(r.fin)}`), ` · ${r.maquina_id.replace("M-", "")} `, insigniaEstado(r.estado),
+        r.estado === "ACTIVA" ? el("p", { clase: "ayuda" }, `Preséntese antes de las ${hora(r.limite_de_llegada)} o se libera sola.`) : null,
+        r.estado === "ACTIVA"
+          ? el("div", { clase: "acciones" },
+              isoFecha(aFecha(r.inicio)) === hoy ? botonLlegada(r, recargar) : null,
+              r.inicio > contexto.yo.ahora ? botonCancelarReserva(r, recargar) : null)
+          : null),
+    "Todavía no tiene reservas."));
+
+  // Si el estudiante tiene una reserva activa, se muestra primero arriba para que
+  // "Ya llegué" y "Cancelar" queden a un toque desde el celular (AC-06 / 14.3).
+  const tieneActiva = mias.some((r) => r.estado === "ACTIVA");
+
   contenedor.replaceChildren(
     encabezado("Reservar una máquina", "Máximo 2 horas por reserva, una reserva activa a la vez y 6 horas por semana."),
+    tieneActiva ? el("div", { style: "margin-bottom:1rem" }, misReservasTarjeta) : null,
     el("div", { clase: "columnas" },
       tarjeta({ etiqueta: "Máquinas" },
         el("div", { clase: "fila" }, selectorLab, campo("Fecha", inFecha)),
@@ -91,12 +107,7 @@ export async function mostrar(contenedor, contexto) {
         contexto.yo.es_asistente ? panelEstadoMaquinas(ocupacion.maquinas, recargar, contexto.refrescarAvisos) : null),
       el("div", { clase: "formulario" },
         formulario,
-        tarjeta({ titulo: "Mis reservas", id: "mis-reservas" },
-          lista(mias, (r) =>
-            el("li", {}, el("strong", {}, `${fechaCorta(r.inicio)} ${hora(r.inicio)}–${hora(r.fin)}`), ` · ${r.maquina_id.replace("M-", "")} `, insigniaEstado(r.estado),
-              r.estado === "ACTIVA" ? el("p", { clase: "ayuda" }, `Preséntese antes de las ${hora(r.limite_de_llegada)} o se libera sola.`) : null,
-              r.estado === "ACTIVA" && isoFecha(aFecha(r.inicio)) === hoy ? botonLlegada(r, recargar) : null),
-          "Todavía no tiene reservas.")))),
+        !tieneActiva ? misReservasTarjeta : null)),
   );
 }
 
@@ -109,7 +120,21 @@ function botonLlegada(reserva, recargar) {
     avisar("Llegada registrada", "La máquina queda a su nombre hasta el final de la reserva.");
     await recargar();
   }));
-  return el("div", { clase: "acciones" }, boton);
+  return boton;
+}
+
+function botonCancelarReserva(reserva, recargar) {
+  return botonAccion("Cancelar", async () => {
+    const ok = await confirmar(
+      "¿Cancelar esta reserva?",
+      `Se liberará ${reserva.maquina_id.replace("M-", "")} (${fechaCorta(reserva.inicio)} ${hora(reserva.inicio)}–${hora(reserva.fin)}) y no contará para su límite semanal.`,
+      "Cancelar reserva",
+    );
+    if (!ok) return;
+    await api.cancelarReserva(reserva.id);
+    avisar("Reserva cancelada", "La máquina quedó libre y puede hacer otra reserva.");
+    await recargar();
+  }, { clase: "boton boton--peligro" });
 }
 
 function formularioReserva(ocupacion, desde, recargar) {

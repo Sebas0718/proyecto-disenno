@@ -293,6 +293,8 @@ def reporte_uso_json(r: ReporteUsoLaboratorio) -> dict[str, Any]:
                 "codigo": um.maquina.codigo,
                 "estado": um.maquina.estado.value,
                 "en_servicio": um.maquina.en_servicio,
+                "estuvo_fuera_de_servicio": um.estuvo_fuera_de_servicio,
+                "horas_fuera_de_servicio": um.minutos_fuera_de_servicio / 60,
                 "horas_reservadas": um.minutos_reservados / 60,
                 "horas_usadas": um.minutos_usados / 60,
             }

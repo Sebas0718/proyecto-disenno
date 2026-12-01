@@ -15,6 +15,7 @@ from datetime import date, datetime, time, timedelta
 
 from compulab.aplicacion.casos_uso.comun import existente
 from compulab.aplicacion.puertos import FabricaDeUnidadDeTrabajo
+from compulab.dominio.comun.aviso import Aviso
 from compulab.dominio.comun.errores import NoAutorizado
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes, SemanaISO
 from compulab.dominio.comun.usuario import Rol, Usuario
@@ -25,7 +26,12 @@ from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
 from compulab.dominio.reclutamiento.convocatoria import Convocatoria
 from compulab.dominio.reclutamiento.postulacion import Postulacion
-from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
+from compulab.dominio.reservas.laboratorio import (
+    CambioDeEstadoMaquina,
+    EstadoMaquina,
+    Laboratorio,
+    Maquina,
+)
 from compulab.dominio.reservas.reserva import EstadoReserva, Reserva
 
 
@@ -34,6 +40,8 @@ class UsoMaquina:
     maquina: Maquina
     minutos_reservados: int
     minutos_usados: int
+    minutos_fuera_de_servicio: int = 0
+    estuvo_fuera_de_servicio: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +51,45 @@ class ReporteUsoLaboratorio:
     en_servicio: int
     fuera_de_servicio: int
     maquinas: tuple[UsoMaquina, ...]
+
+
+def _minutos_fuera_de_servicio_en(
+    maquina: Maquina,
+    cambios: list[CambioDeEstadoMaquina],
+    periodo: IntervaloTiempo,
+) -> tuple[int, bool]:
+    """Minutos y bandera de si la máquina estuvo fuera de servicio en ``periodo``."""
+    propios = sorted((c for c in cambios if c.maquina_id == maquina.id), key=lambda c: c.en)
+    if not propios:
+        if not maquina.en_servicio:
+            return periodo.minutos, True
+        return 0, False
+
+    estado = EstadoMaquina.EN_SERVICIO
+    for c in propios:
+        if c.en <= periodo.inicio:
+            estado = c.estado
+        else:
+            break
+
+    cursor = periodo.inicio
+    segundos = 0.0
+    estuvo_fuera = estado is EstadoMaquina.FUERA_DE_SERVICIO
+    for c in propios:
+        if c.en <= periodo.inicio:
+            continue
+        if c.en >= periodo.fin:
+            break
+        if estado is EstadoMaquina.FUERA_DE_SERVICIO:
+            segundos += (c.en - cursor).total_seconds()
+        estado = c.estado
+        if estado is EstadoMaquina.FUERA_DE_SERVICIO:
+            estuvo_fuera = True
+        cursor = c.en
+
+    if estado is EstadoMaquina.FUERA_DE_SERVICIO:
+        segundos += (periodo.fin - cursor).total_seconds()
+    return int(segundos // 60), estuvo_fuera
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +252,10 @@ class Consultas:
             key=lambda t: t.intervalo.inicio,
         )
 
+    def avisos_de(self, destinatario_id: str, limite: int = 10) -> list[Aviso]:
+        with self._fabrica_uow() as uow:
+            return uow.avisos.de(destinatario_id, limite)
+
     def reporte_uso_maquinas(
         self, solicitante: Usuario, laboratorio_id: str, semana: SemanaISO
     ) -> ReporteUsoLaboratorio:
@@ -216,6 +267,9 @@ class Consultas:
                 uow.laboratorios.obtener(laboratorio_id), f"el laboratorio {laboratorio_id}"
             )
             maquinas = sorted(uow.maquinas.del_laboratorio(laboratorio_id), key=_por_codigo)
+            cambios = uow.maquinas.cambios_estado_del_laboratorio(
+                laboratorio_id, semana.intervalo.fin
+            )
             detalle: list[UsoMaquina] = []
             for m in maquinas:
                 reservas = uow.reservas.de_maquina_en(m.id, semana.intervalo)
@@ -225,12 +279,15 @@ class Consultas:
                 usados = sum(
                     r.intervalo.minutos for r in reservas if r.estado is EstadoReserva.EN_USO
                 )
-                detalle.append(UsoMaquina(m, reservados, usados))
-        en_servicio = sum(1 for m in maquinas if m.en_servicio)
+                min_fuera, estuvo_fuera = _minutos_fuera_de_servicio_en(
+                    m, cambios, semana.intervalo
+                )
+                detalle.append(UsoMaquina(m, reservados, usados, min_fuera, estuvo_fuera))
+        fuera = sum(1 for um in detalle if um.estuvo_fuera_de_servicio)
         return ReporteUsoLaboratorio(
             laboratorio=lab,
             semana=semana,
-            en_servicio=en_servicio,
-            fuera_de_servicio=len(maquinas) - en_servicio,
+            en_servicio=len(maquinas) - fuera,
+            fuera_de_servicio=fuera,
             maquinas=tuple(detalle),
         )

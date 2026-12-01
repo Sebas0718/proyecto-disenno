@@ -111,12 +111,12 @@ menos una prueba de la tabla.
 |----|---------|-----------|
 | AC-01 Rendimiento | Índices; reglas sobre una semana; API sin estado | `001_esquema.sql` (índices); `Consultas` y casos de uso leen solo por periodo |
 | AC-02 Disponibilidad | Réplicas sin estado, *health check*, reinicio automático, PostgreSQL replicado | `Dockerfile` (HEALTHCHECK), `docker-compose.yml` (restart, healthcheck), ADR-0015 |
-| AC-03 Aislamiento | Despliegue propio; sin dependencias en línea | ADR-0015; puertos `DirectorioInstitucional` y `ExportadorPlanilla` |
-| AC-04 Modificabilidad | Tarifas como datos; Strategy de recargo; puerto de exportación | `Tarifario`, `PoliticaDeRecargo`; prueba `test_pc5_si_el_tarifario_cambia_*` |
-| AC-05 Integridad | Restricciones EXCLUDE, `FOR UPDATE`, unidad de trabajo | `tests/integracion/test_postgres.py` |
-| AC-06 Usabilidad móvil | Mobile-first, botones de 44 px, una columna | `web/css/estilos.css`; [14-ux-ui.md](14-ux-ui.md) |
+| AC-03 Aislamiento | Despliegue en nodo propio + cuotas cgroups; sin dependencias en línea | Diseño en ADR-0015 (sin prueba de carga en entorno compartido); cuotas en `docker-compose.yml` |
+| AC-04 Modificabilidad | Tarifas como datos; Strategy de recargo; puerto de exportación | `Tarifario`, `PoliticaDeRecargo`, `ExportadorPlanilla`; prueba `test_pc5_si_el_tarifario_cambia_*` |
+| AC-05 Integridad | Restricciones EXCLUDE (turnos, reservas, asistencias), `FOR UPDATE`, *advisory lock* por estudiante, actualización atómica de ofertas | `tests/integracion/test_postgres.py` (incluye pruebas concurrentes con hilos y barrera) |
+| AC-06 Usabilidad móvil | Mobile-first, botones de 44 px, una columna, "Ya llegué" arriba en reservas activas | `web/css/estilos.css`; `web/js/vistas/reservas.js`; [14-ux-ui.md](14-ux-ui.md) |
 | AC-07 Seguridad | Permisos en el dominio verificados en el servidor | `Usuario.puede_*`; pruebas `test_ext_4b_*`, `test_ext_2a_*`, `tests/api/test_api.py` |
-| AC-08 Testabilidad | Hexagonal, dobles, FF-1, FF-2 | `uv run pytest` → 247 pruebas en ~4 s (más 10 de integración con `-m integracion`); `tests/aptitud/` |
+| AC-08 Testabilidad | Hexagonal, dobles, FF-1 (capas + externos prohibidos), FF-2 (lista blanca AST) | `uv run pytest` → 273 pruebas en pocos segundos (más 13 de integración con `-m integracion`); `tests/aptitud/` |
 
 ## 11.4 Interpretaciones → ADR → prueba
 

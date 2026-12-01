@@ -71,7 +71,7 @@ Detalle en [05-arquitectura.md](05-arquitectura.md#54-despliegue) y en el [ADR-0
 | Medida | La latencia p95 de CompuLab no varía más de un 20 % frente a una semana normal |
 
 **Tácticas:**
-- Los contenedores y la base de datos son **propios**, con límites de CPU y memoria reservados, y no se comparten con matrícula.
+- En producción, los contenedores y la base de datos de CompuLab corren en su propio nodo/VM dedicado, separados de matrícula y finales, y con cuotas estrictas de CPU y memoria por contenedor (`limits` y `reservations` de cgroups; ADR-0015). En el prototipo (`docker-compose.yml`) se configuran ambos límites sobre los contenedores locales.
 - No hay dependencias en línea con otros sistemas: el directorio solo se consulta al iniciar sesión y Becas recibe un archivo una vez al mes.
 
 ### AC-04 Modificabilidad (tarifas y reglas de pago)
@@ -100,8 +100,8 @@ Detalle en [05-arquitectura.md](05-arquitectura.md#54-despliegue) y en el [ADR-0
 | Medida | 0 traslapes y 0 asignaciones sobre el tope en la base de datos, en cualquier momento |
 
 **Tácticas:**
-- Defensa en profundidad (ADR-0004): las reglas están en el dominio **y** en restricciones `EXCLUDE` de PostgreSQL.
-- El asistente se bloquea con `SELECT … FOR UPDATE` mientras dura la asignación (ADR-0005).
+- Defensa en profundidad (ADR-0004): las reglas están en el dominio **y** en restricciones `EXCLUDE` de PostgreSQL (turnos, reservas por máquina y asistencias simultáneas).
+- El asistente se bloquea con `SELECT … FOR UPDATE` mientras dura la asignación (ADR-0005), las reservas simultáneas de un mismo estudiante se serializan con `pg_advisory_xact_lock`, y tomar una oferta usa `UPDATE … WHERE estado = 'PUBLICADA'` atómico.
 - La unidad de trabajo es transaccional.
 
 ### AC-06 Usabilidad móvil
@@ -129,7 +129,7 @@ Detalle en [14-ux-ui.md](14-ux-ui.md).
 | Artefacto | Casos de uso y consultas |
 | Entorno | Operación normal |
 | Respuesta | Se rechaza con `E-NO-AUTORIZADO` (HTTP 403) |
-| Medida | El 100 % de las operaciones verifica el permiso **en el servidor**, con pruebas automáticas |
+| Medida | El 100 % de las operaciones de negocio verifica el permiso **en el servidor**, con pruebas automáticas (en modo demo `/api/usuarios` y `/docs` permanecen públicos para el selector de prueba, ADR-0011) |
 
 **Tácticas:**
 - La autorización vive en el dominio (`Usuario.puede_administrar_horario`) y se verifica en el caso de uso, nunca solo en la pantalla.
@@ -143,7 +143,7 @@ Detalle en [14-ux-ui.md](14-ux-ui.md).
 | Artefacto | Dominio y aplicación |
 | Entorno | En su máquina, sin Docker |
 | Respuesta | Corre las pruebas y sabe si rompió algo |
-| Medida | Más de 230 pruebas en menos de 5 s, sin base de datos ni red; el build falla si se rompe la regla de dependencia |
+| Medida | Más de 270 pruebas en pocos segundos, sin base de datos ni red; el build falla si se rompe la regla de dependencia o la pureza del dominio |
 
 **Tácticas:**
 - Arquitectura hexagonal con puertos inyectados.

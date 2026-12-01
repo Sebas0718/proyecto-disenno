@@ -85,6 +85,14 @@ class OfertaVencida(ReglaDeNegocioViolada):
     codigo = "E-OFERTA-VENCIDA"
 
 
+class FueraDeVentanaDeMarca(ReglaDeNegocioViolada):
+    codigo = "E-VENTANA-MARCA"
+
+
+class AsistenciaTraslapada(ReglaDeNegocioViolada):
+    codigo = "E-ASISTENCIA-TRASLAPADA"
+
+
 # --- Reservas ------------------------------------------------------------------
 
 

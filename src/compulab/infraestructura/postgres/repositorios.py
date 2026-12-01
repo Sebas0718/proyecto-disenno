@@ -18,18 +18,21 @@ from typing import Any
 import psycopg
 from psycopg import errors
 
+from compulab.dominio.comun.aviso import Aviso
 from compulab.dominio.comun.dinero import Dinero
 from compulab.dominio.comun.errores import (
+    AsistenciaTraslapada,
     DatoInvalido,
     ErrorDeDominio,
     LaboratorioYaCubierto,
     MaquinaOcupada,
     MesYaCerrado,
+    OfertaYaTomada,
     PostulacionDuplicada,
     TraslapeDeTurno,
 )
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes
-from compulab.dominio.horario.asistente import Asistente, Categoria, EstadoAsistente
+from compulab.dominio.horario.asistente import Asistente, CambioDeTope, Categoria, EstadoAsistente
 from compulab.dominio.horario.disponibilidad import BloqueDisponible, DiaSemana, Disponibilidad
 from compulab.dominio.horario.oferta import EstadoOferta, OfertaDeTurno
 from compulab.dominio.horario.turno import TOLERANCIA_DE_ENTRADA, EstadoTurno, Turno
@@ -39,7 +42,12 @@ from compulab.dominio.pagos.liquidacion import LiquidacionAsistente
 from compulab.dominio.pagos.tarifario import Tarifario
 from compulab.dominio.reclutamiento.convocatoria import Convocatoria, EstadoConvocatoria
 from compulab.dominio.reclutamiento.postulacion import Entrevista, EstadoPostulacion, Postulacion
-from compulab.dominio.reservas.laboratorio import EstadoMaquina, Laboratorio, Maquina
+from compulab.dominio.reservas.laboratorio import (
+    CambioDeEstadoMaquina,
+    EstadoMaquina,
+    Laboratorio,
+    Maquina,
+)
 from compulab.dominio.reservas.reserva import TOLERANCIA_DE_LLEGADA, EstadoReserva, Reserva
 
 Fila = dict[str, Any]
@@ -57,6 +65,10 @@ RESTRICCIONES: dict[str, tuple[type[ErrorDeDominio], str]] = {
     "reserva_sin_traslape_en_maquina": (
         MaquinaOcupada,
         "Otra persona acaba de reservar esa máquina en esa franja.",
+    ),
+    "asistencia_sin_traslape_del_asistente": (
+        AsistenciaTraslapada,
+        "El asistente ya tiene otra asistencia que se traslapa en ese horario.",
     ),
     "cierre_mensual_pkey": (MesYaCerrado, "El mes ya fue cerrado."),
     "tarifario_sin_vigencias_traslapadas": (
@@ -80,6 +92,8 @@ def _traducir_restricciones() -> Iterator[None]:
             tipo, mensaje = RESTRICCIONES[restriccion]
             raise tipo(mensaje) from error
         raise
+    except (errors.CheckViolation, errors.NumericValueOutOfRange) as error:
+        raise DatoInvalido("Los datos incumplen los límites o restricciones permitidos.") from error
 
 
 class _Base:
@@ -142,6 +156,28 @@ class RepositorioMaquinasPostgres(_Base):
             (maquina.estado.value, maquina.id),
         )
 
+    def registrar_cambio_estado(self, cambio: CambioDeEstadoMaquina) -> None:
+        self._c.execute(
+            "INSERT INTO cambio_estado_maquina (maquina_id, estado, registrado_por, en)"
+            " VALUES (%s, %s, %s, %s)",
+            (cambio.maquina_id, cambio.estado.value, cambio.registrado_por, cambio.en),
+        )
+
+    def cambios_estado_del_laboratorio(
+        self, laboratorio_id: str, hasta: datetime
+    ) -> list[CambioDeEstadoMaquina]:
+        filas = self._todos(
+            "SELECT c.* FROM cambio_estado_maquina c JOIN maquina m ON m.id = c.maquina_id"
+            " WHERE m.laboratorio_id = %s AND c.en <= %s ORDER BY c.en, c.id",
+            (laboratorio_id, hasta),
+        )
+        return [
+            CambioDeEstadoMaquina(
+                f["maquina_id"], EstadoMaquina(f["estado"]), f["registrado_por"], f["en"]
+            )
+            for f in filas
+        ]
+
 
 # --- Asistentes ----------------------------------------------------------------------
 
@@ -156,8 +192,34 @@ class RepositorioAsistentesPostgres(_Base):
             )
         return bloques
 
+    def _laboratorios(self, ids: list[str]) -> dict[str, list[str]]:
+        filas = self._todos(
+            "SELECT * FROM asistente_laboratorio WHERE asistente_id = ANY(%s)", (ids,)
+        )
+        labs: dict[str, list[str]] = defaultdict(list)
+        for f in filas:
+            labs[f["asistente_id"]].append(f["laboratorio_id"])
+        return labs
+
+    def _historial_topes(self, ids: list[str]) -> dict[str, list[CambioDeTope]]:
+        filas = self._todos(
+            "SELECT * FROM historial_tope WHERE asistente_id = ANY(%s) ORDER BY vigente_desde",
+            (ids,),
+        )
+        hist: dict[str, list[CambioDeTope]] = defaultdict(list)
+        for f in filas:
+            hist[f["asistente_id"]].append(
+                CambioDeTope(f["vigente_desde"], Decimal(f["tope_horas"]))
+            )
+        return hist
+
     def _armar(self, filas: list[Fila]) -> list[Asistente]:
-        bloques = self._bloques([f["id"] for f in filas])
+        if not filas:
+            return []
+        ids = [f["id"] for f in filas]
+        bloques = self._bloques(ids)
+        labs = self._laboratorios(ids)
+        historial = self._historial_topes(ids)
         return [
             Asistente(
                 f["id"],
@@ -166,6 +228,9 @@ class RepositorioAsistentesPostgres(_Base):
                 Decimal(f["tope_horas_semanales"]),
                 Disponibilidad(bloques[f["id"]]),
                 EstadoAsistente(f["estado"]),
+                semestre=f.get("semestre"),
+                laboratorios_ids=labs[f["id"]],
+                historial_topes=historial[f["id"]],
             )
             for f in filas
         ]
@@ -179,36 +244,7 @@ class RepositorioAsistentesPostgres(_Base):
     def listar(self) -> list[Asistente]:
         return self._armar(self._todos("SELECT * FROM asistente ORDER BY nombre"))
 
-    def agregar(self, asistente: Asistente) -> None:
-        self._c.execute(
-            "INSERT INTO asistente (id, nombre, categoria, tope_horas_semanales, estado)"
-            " VALUES (%s, %s, %s, %s, %s)",
-            (
-                asistente.id,
-                asistente.nombre,
-                asistente.categoria.value,
-                asistente.tope_horas_semanales,
-                asistente.estado.value,
-            ),
-        )
-        for b in asistente.disponibilidad.bloques:
-            self._c.execute(
-                "INSERT INTO bloque_disponible (asistente_id, dia_semana, hora_inicio, hora_fin)"
-                " VALUES (%s, %s, %s, %s)",
-                (asistente.id, int(b.dia), b.hora_inicio, b.hora_fin),
-            )
-
-    def actualizar(self, asistente: Asistente) -> None:
-        self._c.execute(
-            "UPDATE asistente SET categoria = %s, tope_horas_semanales = %s, estado = %s"
-            " WHERE id = %s",
-            (
-                asistente.categoria.value,
-                asistente.tope_horas_semanales,
-                asistente.estado.value,
-                asistente.id,
-            ),
-        )
+    def _guardar_detalles(self, asistente: Asistente) -> None:
         self._c.execute("DELETE FROM bloque_disponible WHERE asistente_id = %s", (asistente.id,))
         for b in asistente.disponibilidad.bloques:
             self._c.execute(
@@ -216,6 +252,52 @@ class RepositorioAsistentesPostgres(_Base):
                 " VALUES (%s, %s, %s, %s)",
                 (asistente.id, int(b.dia), b.hora_inicio, b.hora_fin),
             )
+        self._c.execute(
+            "DELETE FROM asistente_laboratorio WHERE asistente_id = %s", (asistente.id,)
+        )
+        for lab_id in asistente.laboratorios_ids:
+            self._c.execute(
+                "INSERT INTO asistente_laboratorio (asistente_id, laboratorio_id) VALUES (%s, %s)",
+                (asistente.id, lab_id),
+            )
+        self._c.execute("DELETE FROM historial_tope WHERE asistente_id = %s", (asistente.id,))
+        for c in asistente.historial_topes:
+            self._c.execute(
+                "INSERT INTO historial_tope (asistente_id, vigente_desde, tope_horas)"
+                " VALUES (%s, %s, %s)",
+                (asistente.id, c.vigente_desde, c.tope_horas),
+            )
+
+    def agregar(self, asistente: Asistente) -> None:
+        with _traducir_restricciones():
+            self._c.execute(
+                "INSERT INTO asistente (id, nombre, categoria, tope_horas_semanales, estado,"
+                " semestre) VALUES (%s, %s, %s, %s, %s, %s)",
+                (
+                    asistente.id,
+                    asistente.nombre,
+                    asistente.categoria.value,
+                    asistente.tope_horas_semanales,
+                    asistente.estado.value,
+                    asistente.semestre,
+                ),
+            )
+        self._guardar_detalles(asistente)
+
+    def actualizar(self, asistente: Asistente) -> None:
+        with _traducir_restricciones():
+            self._c.execute(
+                "UPDATE asistente SET categoria = %s, tope_horas_semanales = %s, estado = %s,"
+                " semestre = %s WHERE id = %s",
+                (
+                    asistente.categoria.value,
+                    asistente.tope_horas_semanales,
+                    asistente.estado.value,
+                    asistente.semestre,
+                    asistente.id,
+                ),
+            )
+        self._guardar_detalles(asistente)
 
 
 # --- Turnos ----------------------------------------------------------------------------
@@ -303,6 +385,29 @@ class RepositorioTurnosPostgres(_Base):
         )
         return [_turno(f) for f in filas]
 
+    def pendientes_vencidos(self, ahora: datetime) -> list[Turno]:
+        filas = self._todos(
+            "SELECT * FROM turno WHERE estado = 'PENDIENTE_ACEPTACION' AND inicio <= %s",
+            (ahora,),
+        )
+        return [_turno(f) for f in filas]
+
+    def con_entrada_abierta(self, asistente_id: str) -> list[Turno]:
+        filas = self._todos(
+            "SELECT * FROM turno WHERE asistente_id = %s AND estado = 'CONFIRMADO'"
+            " AND entrada_real IS NOT NULL",
+            (asistente_id,),
+        )
+        return [_turno(f) for f in filas]
+
+    def con_salida_olvidada(self, limite: datetime) -> list[Turno]:
+        filas = self._todos(
+            "SELECT * FROM turno WHERE estado = 'CONFIRMADO' AND entrada_real IS NOT NULL"
+            " AND fin <= %s",
+            (limite,),
+        )
+        return [_turno(f) for f in filas]
+
     def caidos(self, ahora: datetime) -> list[Turno]:
         filas = self._todos(
             "SELECT * FROM turno WHERE estado = 'CONFIRMADO' AND entrada_real IS NULL"
@@ -338,6 +443,13 @@ class RepositorioReservasPostgres(_Base):
         fila = self._uno("SELECT 'R-' || nextval('reserva_numero') AS id")
         assert fila is not None
         return fila["id"]
+
+    def bloquear_estudiante(self, estudiante_id: str) -> None:
+        # Bloqueo transaccional por estudiante (evita dos reservas activas simultáneas).
+        self._c.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (f"reserva:{estudiante_id}",),
+        )
 
     def obtener(self, reserva_id: str) -> Reserva | None:
         fila = self._uno("SELECT * FROM reserva WHERE id = %s", (reserva_id,))
@@ -437,19 +549,37 @@ class RepositorioAsistenciasPostgres(_Base):
             for f in filas
         ]
 
-    def agregar(self, asistencia: Asistencia) -> None:
-        self._c.execute(
-            "INSERT INTO asistencia (id, turno_id, asistente_id, inicio_programado, entrada,"
-            " salida) VALUES (%s, %s, %s, %s, %s, %s)",
-            (
-                asistencia.id,
-                asistencia.turno_id,
-                asistencia.asistente_id,
-                asistencia.inicio_programado,
-                asistencia.trabajado.inicio,
-                asistencia.trabajado.fin,
-            ),
+    def del_asistente_en(self, asistente_id: str, periodo: IntervaloTiempo) -> list[Asistencia]:
+        filas = self._todos(
+            "SELECT * FROM asistencia WHERE asistente_id = %s AND entrada < %s AND salida > %s",
+            (asistente_id, periodo.fin, periodo.inicio),
         )
+        return [
+            Asistencia(
+                f["id"],
+                f["turno_id"],
+                f["asistente_id"],
+                f["inicio_programado"],
+                f["entrada"],
+                f["salida"],
+            )
+            for f in filas
+        ]
+
+    def agregar(self, asistencia: Asistencia) -> None:
+        with _traducir_restricciones():
+            self._c.execute(
+                "INSERT INTO asistencia (id, turno_id, asistente_id, inicio_programado, entrada,"
+                " salida) VALUES (%s, %s, %s, %s, %s, %s)",
+                (
+                    asistencia.id,
+                    asistencia.turno_id,
+                    asistencia.asistente_id,
+                    asistencia.inicio_programado,
+                    asistencia.trabajado.inicio,
+                    asistencia.trabajado.fin,
+                ),
+            )
 
 
 class RepositorioTarifariosPostgres(_Base):
@@ -536,8 +666,23 @@ class RepositorioCierresPostgres(_Base):
             )
 
     def _armar(self, filas_cierre: list[Fila]) -> list[CierreMensual]:
+        if not filas_cierre:
+            return []
         liquidaciones: dict[tuple[int, int], list[LiquidacionAsistente]] = defaultdict(list)
-        for f in self._todos("SELECT * FROM liquidacion"):
+        if len(filas_cierre) == 1:
+            fc = filas_cierre[0]
+            filas_liq = self._todos(
+                "SELECT * FROM liquidacion WHERE anio = %s AND mes = %s ORDER BY asistente_id",
+                (fc["anio"], fc["mes"]),
+            )
+        else:
+            pares = [f"{f['anio']}-{f['mes']}" for f in filas_cierre]
+            filas_liq = self._todos(
+                "SELECT * FROM liquidacion WHERE (anio::text || '-' || mes::text) = ANY(%s)"
+                " ORDER BY asistente_id",
+                (pares,),
+            )
+        for f in filas_liq:
             liquidaciones[(f["anio"], f["mes"])].append(
                 LiquidacionAsistente(
                     asistente_id=f["asistente_id"],
@@ -757,8 +902,9 @@ class RepositorioOfertasPostgres(_Base):
         assert fila is not None
         return fila["id"]
 
-    def obtener(self, oferta_id: str) -> OfertaDeTurno | None:
-        fila = self._uno("SELECT * FROM oferta_turno WHERE id = %s", (oferta_id,))
+    def obtener(self, oferta_id: str, *, bloquear: bool = False) -> OfertaDeTurno | None:
+        sql = "SELECT * FROM oferta_turno WHERE id = %s" + (" FOR UPDATE" if bloquear else "")
+        fila = self._uno(sql, (oferta_id,))
         return _oferta(fila) if fila else None
 
     def activas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]:
@@ -766,6 +912,14 @@ class RepositorioOfertasPostgres(_Base):
             "SELECT * FROM oferta_turno WHERE laboratorio_id = %s"
             " AND estado IN ('PUBLICADA', 'TOMADA') ORDER BY inicio_turno",
             (laboratorio_id,),
+        )
+        return [_oferta(f) for f in filas]
+
+    def activas_del_asistente(self, asistente_id: str) -> list[OfertaDeTurno]:
+        filas = self._todos(
+            "SELECT * FROM oferta_turno WHERE (ofrecido_por = %s OR candidato_id = %s)"
+            " AND estado IN ('PUBLICADA', 'TOMADA')",
+            (asistente_id, asistente_id),
         )
         return [_oferta(f) for f in filas]
 
@@ -780,6 +934,14 @@ class RepositorioOfertasPostgres(_Base):
     def publicadas(self) -> list[OfertaDeTurno]:
         return [
             _oferta(f) for f in self._todos("SELECT * FROM oferta_turno WHERE estado = 'PUBLICADA'")
+        ]
+
+    def activas_para_vencer(self) -> list[OfertaDeTurno]:
+        return [
+            _oferta(f)
+            for f in self._todos(
+                "SELECT * FROM oferta_turno WHERE estado IN ('PUBLICADA', 'TOMADA')"
+            )
         ]
 
     def agregar(self, oferta: OfertaDeTurno) -> None:
@@ -802,3 +964,33 @@ class RepositorioOfertasPostgres(_Base):
             "UPDATE oferta_turno SET estado = %s, candidato_id = %s WHERE id = %s",
             (oferta.estado.value, oferta.candidato_id, oferta.id),
         )
+
+    def tomar_si_publicada(self, oferta: OfertaDeTurno) -> None:
+        cursor = self._c.execute(
+            "UPDATE oferta_turno SET estado = 'TOMADA', candidato_id = %s"
+            " WHERE id = %s AND estado = 'PUBLICADA'",
+            (oferta.candidato_id, oferta.id),
+        )
+        if cursor.rowcount != 1:
+            raise OfertaYaTomada("Otro asistente ya tomó esta oferta.")
+
+
+# --- Avisos persistentes -----------------------------------------------------------------------
+
+
+class RepositorioAvisosPostgres(_Base):
+    def agregar(self, aviso: Aviso) -> None:
+        self._c.execute(
+            "INSERT INTO aviso (destinatario_id, asunto, mensaje, creado_en)"
+            " VALUES (%s, %s, %s, %s)",
+            (aviso.destinatario_id, aviso.asunto, aviso.mensaje, aviso.creado_en),
+        )
+
+    def de(self, destinatario_id: str, limite: int = 10) -> list[Aviso]:
+        filas = self._todos(
+            "SELECT * FROM aviso WHERE destinatario_id = %s ORDER BY id DESC LIMIT %s",
+            (destinatario_id, limite),
+        )
+        return [
+            Aviso(f["destinatario_id"], f["asunto"], f["mensaje"], f["creado_en"]) for f in filas
+        ]

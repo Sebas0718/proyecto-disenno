@@ -15,7 +15,7 @@ Para cada patrón: **qué problema resuelve aquí**, **dónde está** en el cód
 ### Raíz de composición (inyección de dependencias manual)
 - **Problema:** alguien tiene que decidir qué implementación concreta recibe cada caso de uso, y esa decisión no debe estar repartida por el código.
 - **Dónde:** `api/composicion.py`. Es el **único** archivo que crea adaptadores concretos; los casos de uso los reciben por el constructor.
-- **Por qué sin framework de inyección:** se arma con unas 20 líneas visibles, y un framework sería un concepto más que defender.
+- **Por qué sin framework de inyección:** se arma explícitamente en `construir_contenedor` (`api/composicion.py`) sin magia oculta, evitando introducir un framework adicional que defender.
 
 ### CQRS simplificado (comandos separados de consultas)
 - **Problema:** las pantallas necesitan lecturas variadas (horario, ocupación, cierres) que no tienen reglas. Mezclarlas con los casos de uso los ensuciaría.
@@ -34,7 +34,7 @@ Para cada patrón: **qué problema resuelve aquí**, **dónde está** en el cód
   - `PoliticaDeAsignacion` y `PoliticaDeReserva` las recorren.
 - **Beneficio:**
   - agregar una regla es una clase nueva, sin tocar las demás (principio abierto/cerrado);
-  - para aprobar un cambio de turno basta `PoliticaDeAsignacion(reglas=(SinTraslapes(), DentroDelTopeSemanal()))`;
+  - para aprobar un cambio de turno basta `PoliticaDeAsignacion(reglas=(TurnoDebeSerFuturo(), AsistenteDebeEstarActivo(), SinTraslapes(), DentroDelTopeSemanal()))`;
   - la regla I-7 (un responsable por laboratorio) se agregó así.
 - **Costo:** una clase pequeña por regla.
 
@@ -50,7 +50,7 @@ Para cada patrón: **qué problema resuelve aquí**, **dónde está** en el cód
 
 ### Repository
 - **Problema:** el dominio necesita "los turnos del asistente en la semana" sin saber de SQL.
-- **Dónde:** los 8 protocolos `Repositorio*`, con dos implementaciones cada uno (PostgreSQL y memoria).
+- **Dónde:** los 12 protocolos `Repositorio*` en `aplicacion/puertos.py`, con dos implementaciones cada uno (PostgreSQL y memoria).
 - **Detalle:** el repositorio da el **siguiente id** (`siguiente_id()`), así el dominio no genera identificadores al azar.
 
 ### Unit of Work

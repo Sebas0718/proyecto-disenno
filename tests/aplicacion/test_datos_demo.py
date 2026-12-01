@@ -50,3 +50,33 @@ def test_al_arrancar_la_tarea_periodica_no_genera_avisos_falsos():
     )
     assert tarea.ejecutar() == 0
     assert notificador.enviados == []
+
+
+def test_al_arrancar_en_la_tarde_tampoco_genera_avisos_falsos_ni_cierra_turno_en_curso():
+    almacen = AlmacenEnMemoria()
+    fabrica = fabrica_en_memoria(almacen)
+    tarde = datetime.combine(HOY, time(16, 0))
+    with fabrica() as uow:
+        assert cargar_datos_demo(uow, tarde)
+        uow.confirmar()
+    notificador = NotificadorEspia()
+    tarea = CerrarTurnosNoCubiertos(
+        fabrica, DirectorioEnMemoria(usuarios_demo()), RelojFijo(tarde), notificador
+    )
+    assert tarea.ejecutar() == 0
+    assert notificador.enviados == []
+
+    # En medio de un turno (14:00): el turno en curso tiene entrada y el lab sigue abierto.
+    almacen2 = AlmacenEnMemoria()
+    fabrica2 = fabrica_en_memoria(almacen2)
+    en_curso = datetime.combine(HOY, time(14, 0))
+    with fabrica2() as uow:
+        assert cargar_datos_demo(uow, en_curso)
+        uow.confirmar()
+    turnos_hoy = [
+        t
+        for t in almacen2.turnos.values()
+        if t.laboratorio_id == "LAB-1" and t.intervalo.inicio <= en_curso < t.intervalo.fin
+    ]
+    assert len(turnos_hoy) == 1
+    assert turnos_hoy[0].abre_el_laboratorio(en_curso)

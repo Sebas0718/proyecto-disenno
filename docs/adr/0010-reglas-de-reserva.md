@@ -16,6 +16,8 @@ si las reservas canceladas o liberadas cuentan.
 - **Cuenta para las 6 h:** todas las reservas de la semana ISO, **menos las CANCELADAS**. Las **LIBERADAS** por no presentarse **sí** cuentan, para desincentivar el ausentismo.
 - **Laboratorio abierto:** solo los turnos **CONFIRMADOS** abren el laboratorio, y no si ya **se cayeron** (15 minutos sin marca de entrada, I-17; `Turno.abre_el_laboratorio`). Varios turnos seguidos pueden cubrir una reserva (función `cubren`).
 - **Llegada (I-15):** el propio estudiante la registra con el botón **"Ya llegué"** entre el inicio y los 15 minutos siguientes (CU-16b). La reserva pasa a EN_USO y ya no se libera. Si no lo hace, CU-16 la libera.
+- **Cancelación voluntaria (CU-16c):** el estudiante puede cancelar su propia reserva `ACTIVA` antes de su hora de inicio, liberando la máquina y su cupo de "una reserva activa a la vez" sin que cuente para las 6 h semanales.
+- **Verificación física de presencia (alcance del prototipo):** tanto en "Ya llegué" (reservas) como en las marcas de entrada/salida de asistentes (ventana `[inicio − 15 min, fin)` y salida hasta `fin + 15 min`), el prototipo confía en la sesión autenticada y declara fuera de alcance la verificación geográfica/física. Para producción, se prevé exigir el escaneo de un código QR rotativo en la puerta del laboratorio o restringir el endpoint a la subred Wi-Fi del campus (o confirmación del asistente de turno).
 
 ## Alternativas consideradas
 - Que "activa" signifique solo "en curso ahora". Permitiría acaparar varias reservas futuras, que es justo lo que se quiere evitar.
