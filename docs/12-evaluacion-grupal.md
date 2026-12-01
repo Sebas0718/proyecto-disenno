@@ -12,9 +12,9 @@ dar el propio equipo y se completan entre los tres.
 
 | Integrante | Carné | Responsabilidades principales | Entregables a su cargo |
 |------------|-------|-------------------------------|------------------------|
-| Sebastián Andrés Chaves Rojas (GitHub `Sebas0718`) |  | Arquitectura y dominio; los tres casos de uso del núcleo con sus contratos y pruebas; persistencia en PostgreSQL; funciones de aptitud; integración de las ramas del equipo y revisión final | Documento de diseño (secciones 1 a 11, 14 y 15, y los ADR); núcleo ejecutable (dominio, aplicación, infraestructura, API, despliegue); integración de las fases 5 a 8 (PR #3) |
+| Sebastián Andrés Chaves Rojas (GitHub `Sebas0718`) | 2025121975 | Arquitectura y dominio; los tres casos de uso del núcleo con sus contratos y pruebas; persistencia en PostgreSQL; funciones de aptitud; integración de las ramas del equipo y revisión final | Documento de diseño (secciones 1 a 11, 14 y 15, y los ADR); núcleo ejecutable (dominio, aplicación, infraestructura, API, despliegue); integración de las fases 5 a 8 (PR #3) |
 | Emmanuel Blanco Alfaro (GitHub `EmmanuelBlancoAlfaro`, commits como `Susket`) | 2025077600 | Pantallas: componentes reutilizables, usabilidad y accesibilidad; pruebas en Docker | Refactorización de `web/` en `dom.js`, `formatos.js` y `componentes.js`; pestañas accesibles e íconos; servicio `pruebas` del `docker-compose.yml`; PR #1 y #2 |
-| Fabricio Hernández Ramírez (GitHub `MechaBort`) | 2025092314 | Casos de uso breves: reclutamiento, tope y bajas, cambios de turno, asistencia, máquinas, reporte de uso y tarifas | CU-01 a CU-06, CU-09 a CU-14, CU-17, CU-18 y CU-20, con sus pruebas, tablas y pantallas (ramas `fase-5` a `fase-8`) |
+| Fabricio Hernández Ramírez (GitHub `MechaBort`) | 2025106763 | Casos de uso breves: reclutamiento, tope y bajas, cambios de turno, asistencia, máquinas, reporte de uso y tarifas | CU-01 a CU-06, CU-09 a CU-14, CU-17, CU-18 y CU-20, con sus pruebas, tablas y pantallas (ramas `fase-5` a `fase-8`) |
 
 ## 12.2 Línea de tiempo del desarrollo
 
@@ -56,8 +56,8 @@ Criterios:
 
 | Evaluado | C1 | C2 | C3 | C4 | C5 | Comentario |
 |----------|:--:|:--:|:--:|:--:|:--:|------------|
-| Emmanuel Blanco | 5 | 5 | 5 | 5 | 5 |  |
-| Fabricio Hernández | 5 | 5 | 5 | 5 | 5 |  |
+| Emmanuel Blanco | 5 | 5 | 5 | 5 | 5 | Excelente. |
+| Fabricio Hernández | 5 | 5 | 5 | 5 | 5 | Excelente. |
 
 **Evalúa: Emmanuel Blanco**
 
@@ -100,6 +100,6 @@ Criterios:
 
 | Integrante | Firma | Fecha |
 |------------|-------|-------|
-| Sebastián Andrés Chaves Rojas |  |  |
+| Sebastián Andrés Chaves Rojas | Sebastián Andrés Chaves Rojas | 2026-11-30 |
 | Emmanuel Blanco Alfaro | Emmanuel Blanco Alfaro | 2026-11-30 |
 | Fabricio Hernández Ramírez | Fabricio Hernández Ramírez | 2026-11-30 |

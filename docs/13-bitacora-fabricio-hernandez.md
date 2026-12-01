@@ -1,6 +1,6 @@
 # 13. Bitácora individual · Fabricio Hernández
 
-**Integrante:** Fabricio Hernández Ramírez (GitHub `MechaBort`)  **Carné:** 2025092314
+**Integrante:** Fabricio Hernández Ramírez (GitHub `MechaBort`)  **Carné:** 2025106763
 
 ## Registro de sesiones
 
