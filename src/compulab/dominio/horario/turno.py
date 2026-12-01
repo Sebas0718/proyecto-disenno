@@ -18,13 +18,21 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from compulab.dominio.comun.errores import DatoInvalido, EnElPasado, TransicionInvalida
+from compulab.dominio.comun.errores import (
+    DatoInvalido,
+    EnElPasado,
+    FueraDeVentanaDeMarca,
+    TransicionInvalida,
+)
 from compulab.dominio.comun.tiempo import IntervaloTiempo
 from compulab.dominio.comun.validacion import de_tipo, texto_requerido
 
 # Si a los 15 minutos del inicio nadie marcó entrada, el turno "se cayó" (RF-20): la
 # misma tolerancia que tiene un estudiante para llegar a su reserva.
 TOLERANCIA_DE_ENTRADA = timedelta(minutes=15)
+# Ventana de marca de entrada/salida (evita inflar horas marcando horas antes o después).
+ANTELACION_DE_ENTRADA = timedelta(minutes=15)
+MARGEN_DE_SALIDA = timedelta(minutes=15)
 
 
 class EstadoTurno(StrEnum):
@@ -32,6 +40,7 @@ class EstadoTurno(StrEnum):
     CONFIRMADO = "CONFIRMADO"
     RECHAZADO = "RECHAZADO"
     SIN_ASIGNAR = "SIN_ASIGNAR"
+    CANCELADO = "CANCELADO"
     CUBIERTO = "CUBIERTO"
     NO_CUBIERTO = "NO_CUBIERTO"
 
@@ -55,6 +64,23 @@ class Turno:
             raise DatoInvalido("Un turno empieza y termina el mismo día.")
         self._estado = de_tipo(estado, EstadoTurno, "estado")
         self._asignado_por = texto_requerido(asignado_por, "asignado_por")
+        if entrada_real is not None and not isinstance(entrada_real, datetime):
+            raise DatoInvalido("entrada_real debe ser un datetime o None.")
+        if estado is EstadoTurno.CUBIERTO and entrada_real is None:
+            raise DatoInvalido("Un turno cubierto debe tener marca de entrada.")
+        if (
+            estado
+            in (
+                EstadoTurno.PENDIENTE_ACEPTACION,
+                EstadoTurno.RECHAZADO,
+                EstadoTurno.NO_CUBIERTO,
+                EstadoTurno.CANCELADO,
+            )
+            and entrada_real is not None
+        ):
+            raise DatoInvalido(f"Un turno en estado {estado.value} no puede tener entrada real.")
+        if entrada_real is not None and entrada_real.date() != intervalo.inicio.date():
+            raise DatoInvalido("La entrada real debe ser del mismo día del turno.")
         self._entrada_real = entrada_real
 
     @property
@@ -92,7 +118,11 @@ class Turno:
         Los pendientes también cuentan: si no, se podrían crear dos pendientes
         que se traslapan y el asistente terminaría aceptando ambos.
         """
-        return self._estado not in (EstadoTurno.RECHAZADO, EstadoTurno.SIN_ASIGNAR)
+        return self._estado not in (
+            EstadoTurno.RECHAZADO,
+            EstadoTurno.SIN_ASIGNAR,
+            EstadoTurno.CANCELADO,
+        )
 
     @property
     def confirmado(self) -> bool:
@@ -136,10 +166,24 @@ class Turno:
             raise TransicionInvalida(f"El turno no puede pasar a sin asignar desde {self._estado}.")
         self._estado = EstadoTurno.SIN_ASIGNAR
 
+    def cancelar(self, ahora: datetime) -> None:
+        """El coordinador cancela o retira un turno futuro antes de que empiece (RF-12)."""
+        if self._estado not in (EstadoTurno.CONFIRMADO, EstadoTurno.PENDIENTE_ACEPTACION):
+            raise TransicionInvalida(
+                f"Solo se cancela un turno confirmado o pendiente (está {self._estado})."
+            )
+        if self._entrada_real is not None:
+            raise TransicionInvalida("No se puede cancelar un turno con entrada marcada.")
+        if self._intervalo.inicio <= ahora:
+            raise EnElPasado("No se puede cancelar un turno que ya empezó o pasó.")
+        self._estado = EstadoTurno.CANCELADO
+
     def reasignar(self, nuevo_asistente_id: str) -> None:
         """Aprueba un cambio de turno hacia otro asistente (CU-11)."""
         if self._estado is not EstadoTurno.CONFIRMADO:
             raise TransicionInvalida(f"Solo se reasigna un turno confirmado (está {self._estado}).")
+        if self._entrada_real is not None:
+            raise TransicionInvalida("No se puede reasignar un turno que ya tiene entrada marcada.")
         self._asistente_id = texto_requerido(nuevo_asistente_id, "nuevo_asistente_id")
 
     def registrar_entrada(self, ahora: datetime) -> None:
@@ -151,9 +195,17 @@ class Turno:
             raise TransicionInvalida("La entrada de este turno ya fue marcada.")
         if ahora.date() != self._intervalo.inicio.date():
             raise TransicionInvalida("La entrada debe marcarse el mismo día del turno.")
+        desde = self._intervalo.inicio - ANTELACION_DE_ENTRADA
+        if not (desde <= ahora < self._intervalo.fin):
+            raise FueraDeVentanaDeMarca(
+                f"La entrada solo se puede marcar entre las {desde:%H:%M} y las "
+                f"{self._intervalo.fin:%H:%M}."
+            )
         self._entrada_real = ahora
 
-    def registrar_salida(self, ahora: datetime) -> tuple[datetime, datetime]:
+    def registrar_salida(
+        self, ahora: datetime, margen: timedelta = MARGEN_DE_SALIDA
+    ) -> tuple[datetime, datetime]:
         if self._estado is not EstadoTurno.CONFIRMADO:
             raise TransicionInvalida(
                 f"Solo se marca salida en un turno confirmado (está {self._estado})."
@@ -164,13 +216,41 @@ class Turno:
             raise DatoInvalido("La hora de salida debe ser posterior a la de entrada.")
         if ahora.date() != self._entrada_real.date():
             raise DatoInvalido("La entrada y la salida deben ser del mismo día.")
+        limite = self._intervalo.fin + margen
+        if ahora > limite:
+            raise FueraDeVentanaDeMarca(
+                f"La salida solo se puede marcar hasta las {limite:%H:%M}; "
+                "el cierre automático o el coordinador debe registrar el ajuste."
+            )
         entrada = self._entrada_real
         self._estado = EstadoTurno.CUBIERTO
         return entrada, ahora
 
+    def cerrar_salida_olvidada(
+        self, ahora: datetime, margen: timedelta = MARGEN_DE_SALIDA
+    ) -> tuple[datetime, datetime]:
+        """Cierra un turno cuya salida se olvidó marcar, usando el fin programado."""
+        if self._estado is not EstadoTurno.CONFIRMADO or self._entrada_real is None:
+            raise TransicionInvalida(
+                "Solo se cierra por salida olvidada un turno confirmado con entrada marcada."
+            )
+        if ahora < self._intervalo.fin + margen:
+            raise TransicionInvalida("Todavía está dentro del margen para marcar salida.")
+        entrada = self._entrada_real
+        salida = self._intervalo.fin
+        if salida <= entrada:
+            raise DatoInvalido("La entrada no puede ser posterior al fin programado.")
+        self._estado = EstadoTurno.CUBIERTO
+        return entrada, salida
+
     def marcar_no_cubierto(self) -> None:
-        if self._estado is not EstadoTurno.CONFIRMADO or self._entrada_real is not None:
-            raise TransicionInvalida("Solo pasa a no cubierto un turno confirmado sin entrada.")
+        if (
+            self._estado not in (EstadoTurno.CONFIRMADO, EstadoTurno.PENDIENTE_ACEPTACION)
+            or self._entrada_real is not None
+        ):
+            raise TransicionInvalida(
+                "Solo pasa a no cubierto un turno confirmado o pendiente sin entrada."
+            )
         self._estado = EstadoTurno.NO_CUBIERTO
 
     def _salir_de_pendiente(self, nuevo: EstadoTurno) -> None:

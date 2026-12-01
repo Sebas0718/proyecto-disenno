@@ -51,8 +51,7 @@ export async function mostrar(contenedor, contexto) {
   }
 
   contenedor.replaceChildren(
-    encabezado("Mis turnos", "Próximas cuatro semanas",
-      botonAccion("Renunciar", renunciar, { clase: "boton boton--peligro" })),
+    encabezado("Mis turnos", "Próximas cuatro semanas"),
     el("section", { "aria-labelledby": "t-pendientes" },
       el("h2", { id: "t-pendientes" }, `Esperan su respuesta (${pendientes.length})`),
       lista(pendientes, (t) =>
@@ -109,5 +108,10 @@ export async function mostrar(contenedor, contexto) {
                 }, { clase: "boton boton--primario" })
               : null)),
       "No hay ofertas activas.")),
+    el("section", { "aria-labelledby": "t-baja", style: "margin-top:2rem; padding-top:1rem; border-top:1px solid var(--borde)" },
+      el("h2", { id: "t-baja", style: "font-size:1rem" }, "Dejar la asistencia"),
+      el("p", { clase: "ayuda" }, "Si ya no puede continuar este semestre, registre su renuncia para liberar sus turnos futuros."),
+      el("div", { clase: "acciones", style: "margin-top:0.5rem" },
+        botonAccion("Renunciar a la asistencia", renunciar, { clase: "boton boton--fantasma" }))),
   );
 }

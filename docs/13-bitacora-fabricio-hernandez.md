@@ -9,7 +9,8 @@
 | 2026-11-24 | 3 | Participación en la revisión del diseño contra la guía del proyecto: registrar llegada (CU-16b), constancia de corrección (CU-22) y diseño del reclutamiento | Commits `4daabfe`, `17d737c` y `0cd51b9` (de Sebastián); `docs/02-casos-de-uso.md`, sección 2.6 |  |
 | 2026-11-30 | 1 | Planeación de las fases 5 a 8: qué casos de uso iban en cada una y en qué orden implementarlas | Ramas `fase-5-tarifas-y-bajas`, `fase-6-reclutamiento`, `fase-7-cambios-y-asistencia` y `fase-8-maquinas-y-reportes` |  |
 | 2026-11-30 | 4 | Implementación de las cuatro fases, cada una con sus pruebas, tablas y pantallas:<br>• CU-05 (corregir tope), CU-06 (renunciar o dar de baja) y CU-20 (configurar tarifas)<br>• reclutamiento, CU-01 a CU-04 (paquete `dominio/reclutamiento`)<br>• cambios de turno, marcas de asistencia y turnos sin cubrir, CU-09 a CU-14<br>• estado de las máquinas y reporte de uso, CU-17 y CU-18 | `6e73671` (22 archivos, +696 líneas), `c2553a2` (25 archivos, +1377), `563c563` (22 archivos, +1284), `1140873` (14 archivos, +364) | No tenía claro cómo hacer los **permisos de los usuarios**. Investigué en otras fuentes la manera correcta de implementarlos en nuestra arquitectura, para mantener una solución integral. Quedaron en `Usuario` (`puede_configurar_tarifas`, `puede_corregir_tope`, `puede_dar_de_baja`, `puede_administrar_reclutamiento`). También me costó el **traspaso de turnos**: tenía que asegurarme de que se mantuviera la consistencia de lo que se estaba verificando. |
-| 2026-11-30 | 2 | Integración: participación en las decisiones sobre las brechas RF-20 y RF-21 de mi código (I-17, I-18) y las ofertas por laboratorio (I-19) | PR #3 y PR #4 |  |
+| 2026-11-30 | 2 | Integración: participación en las decisiones sobre las brechas RF-20 y RF-21 de mi código (I-17, I-18) y las ofertas por laboratorio (I-19) | PR #3 a PR #5 |  |
+| 2026-11-30 | 2 | Correcciones de la revisión técnica final (`fase-9-correcciones-revision`): ventana de entrada/salida, bloqueo de concurrencia en reservas y ofertas, cierre de salidas olvidadas, vencimiento de turnos pendientes, cancelación de turnos y reservas, avisos e historial de máquinas y topes en BD, endurecimiento de FF-1/FF-2 y ajustes UX | Rama `fase-9-correcciones-revision`; `tests/aplicacion/test_reglas_operativas.py` (273 pruebas en verde) | Se detectaron carreras de concurrencia en PostgreSQL y huecos en la lista negra de FF-2; se reemplazó FF-2 por una lista blanca estricta, se agregó contrato `forbidden` en FF-1 y se agregaron bloqueos transaccionales y restricciones `EXCLUDE`. |
 
 ## Decisiones en las que participé
 
@@ -21,9 +22,12 @@
 
 ## Uso de herramientas de IA
 
-Usé IA para validar que los programas que escribía estuvieran alineados con las mejores
-prácticas actuales de programación. Lo contrasté con fuentes de profesionales de la
-programación, tanto contenido en internet como libros.
+Usé un asistente de programación con IA para generar código, pruebas y vistas por etapas
+(ramas `fase-5` a `fase-9`) y para validar que la implementación respetara las buenas
+prácticas y la arquitectura hexagonal del proyecto. Yo definí el orden de las etapas,
+revisé cada cambio contra el código existente y el documento de diseño, contrasté las
+decisiones con fuentes técnicas externas, y ejecuté `ruff`, `lint-imports` y `pytest`
+antes de cada commit.
 
 ## Aprendizajes
 

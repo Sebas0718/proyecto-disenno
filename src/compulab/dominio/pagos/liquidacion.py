@@ -96,7 +96,6 @@ class LiquidadorMensual:
         if any(a.asistente_id != asistente.id for a in lista):
             raise DatoInvalido("Las asistencias deben ser del asistente que se liquida.")
 
-        tope = asistente.tope_minutos_semanales
         usados_por_semana: dict[SemanaISO, int] = {}
         minutos_base = minutos_recargo = minutos_no_pagados = 0
         monto = Dinero.cero()
@@ -106,6 +105,7 @@ class LiquidadorMensual:
             if fecha >= mes.siguiente().primer_dia:
                 continue  # posterior al mes: no cambia nada de este cierre
             semana = SemanaISO.de(fecha)
+            tope = asistente.tope_minutos_en(semana.lunes)
             usados = usados_por_semana.get(semana, 0)
             trabajados = asistencia.minutos_trabajados
             pagables = min(trabajados, max(tope - usados, 0))

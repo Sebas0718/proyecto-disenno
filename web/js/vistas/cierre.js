@@ -57,7 +57,7 @@ export async function mostrar(contenedor, contexto) {
   const desde = el("input", { id: "tar-desde", clase: "campo", type: "date", required: true });
   const hasta = el("input", { id: "tar-hasta", clase: "campo", type: "date" });
   const tarifaA = el("input", { id: "tar-a", clase: "campo", type: "number", min: "1", step: "0.01", required: true, placeholder: "2500" });
-  const tarifaB = el("input", { id: "tar-b", clase: "campo", type: "number", min: "1", step: "0.01", required: true, placeholder: "2000" });
+  const tarifaB = el("input", { id: "tar-b", clase: "campo", type: "number", min: "1", step: "0.01", required: true, placeholder: "3000" });
   const recargo = el("input", { id: "tar-recargo", clase: "campo", type: "number", min: "0", step: "0.01", required: true, value: "50" });
   const botonTarifario = el("button", { clase: "boton boton--secundario", type: "submit" }, "Registrar tarifario");
 

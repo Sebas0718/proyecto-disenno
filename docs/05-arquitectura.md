@@ -78,9 +78,9 @@ flowchart LR
     A1 & A2 -->|CSV| BEC[[Becas]]
 ```
 
-- **API CompuLab:** sirve las pantallas (archivos estáticos) y la API JSON. **No guarda estado** entre peticiones; todo vive en PostgreSQL. Por eso se puede replicar.
+- **API CompuLab:** sirve las pantallas (archivos estáticos) y la API JSON. **No guarda estado** entre peticiones; todos los datos (incluidos los avisos en la tabla `aviso`) viven en PostgreSQL. Por eso se puede replicar.
 - **PostgreSQL 14:** la única fuente de verdad. Además de los datos, protege las invariantes críticas (ADR-0004).
-- **Tareas periódicas:** cada minuto, dentro de cada réplica, se liberan las reservas no presentadas (CU-16), se vencen las ofertas de turno (CU-12) y se vigilan los turnos sin entrada (CU-13: turno caído y no cubierto). Son idempotentes: lo que ya se procesó cambia de estado y no se vuelve a tomar. El cierre del día 1 sería otra tarea igual.
+- **Tareas periódicas:** cada minuto se liberan las reservas no presentadas (CU-16), se vencen las ofertas de turno (CU-12, tanto publicadas como tomadas al iniciar) y se vigilan los turnos sin entrada, pendientes vencidos y salidas olvidadas (CU-13). Son idempotentes y toman un *advisory lock* no bloqueante (`pg_try_advisory_xact_lock`) para que dos réplicas no dupliquen avisos. El cierre del día 1 sería otra tarea igual.
 
 ## 5.4 Despliegue
 

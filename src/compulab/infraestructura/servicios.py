@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from compulab.aplicacion.puertos import FabricaDeUnidadDeTrabajo, Reloj
+from compulab.dominio.comun.aviso import Aviso
 from compulab.dominio.comun.usuario import Usuario
 
 ZONA_COSTA_RICA = ZoneInfo("America/Costa_Rica")
@@ -48,6 +50,20 @@ class NotificadorDeRegistro:
 
     def de(self, destinatario_id: str) -> list[Notificacion]:
         return [n for n in reversed(self._enviadas) if n.destinatario_id == destinatario_id]
+
+
+class NotificadorPersistente:
+    """Registra cada aviso en el log y lo persiste en la base de datos (sin estado en memoria)."""
+
+    def __init__(self, fabrica_uow: FabricaDeUnidadDeTrabajo, reloj: Reloj) -> None:
+        self._fabrica_uow = fabrica_uow
+        self._reloj = reloj
+
+    def notificar(self, destinatario_id: str, asunto: str, mensaje: str) -> None:
+        registro.info("Aviso para %s: %s — %s", destinatario_id, asunto, mensaje)
+        with self._fabrica_uow() as uow:
+            uow.avisos.agregar(Aviso(destinatario_id, asunto, mensaje, self._reloj.ahora()))
+            uow.confirmar()
 
 
 class DirectorioEnMemoria:

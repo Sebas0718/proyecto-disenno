@@ -46,6 +46,7 @@ select = ["E", "F", "I", "B", "UP"]
 # FastAPI, `lint-imports` falla (y con él tests/aptitud/test_capas.py).
 [tool.importlinter]
 root_package = "compulab"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 id = "capas-hexagonales"
@@ -56,4 +57,22 @@ layers = [
     "compulab.infraestructura",
     "compulab.aplicacion",
     "compulab.dominio",
+]
+
+[[tool.importlinter.contracts]]
+id = "nucleo-sin-frameworks"
+name = "El dominio y la aplicación no importan frameworks ni drivers externos"
+type = "forbidden"
+source_modules = [
+    "compulab.dominio",
+    "compulab.aplicacion",
+]
+forbidden_modules = [
+    "fastapi",
+    "starlette",
+    "psycopg",
+    "pydantic",
+    "uvicorn",
+    "httpx",
+    "httpx2",
 ]

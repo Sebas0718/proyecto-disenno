@@ -1,6 +1,6 @@
 # 13. Bitácora individual · Sebastián Chaves
 
-**Integrante:** Sebastián Andrés Chaves Rojas (GitHub `Sebas0718`) **Carné:** \***\*\_\_\_\_\*\***
+**Integrante:** Sebastián Andrés Chaves Rojas (GitHub `Sebas0718`)  **Carné:** *(por completar)*
 
 ## Registro de sesiones
 
@@ -30,9 +30,9 @@
 
 ## Uso de herramientas de IA
 
-Usé inteligencia artificial para validar el código, las pruebas y la
-documentación a partir de las decisiones de la tabla anterior, trabajando por etapas.
-Lo verifiqué así:
+Usé Claude Code (asistente de programación con inteligencia artificial) para generar
+y validar código, pruebas y documentación a partir de las decisiones de la tabla anterior,
+trabajando por etapas. Lo verifiqué así:
 
 - con las pruebas automáticas;
 - con las funciones de aptitud FF-1 y FF-2, plantándoles violaciones a propósito;

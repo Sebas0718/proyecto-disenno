@@ -82,6 +82,7 @@ const ESTADOS = {
   PENDIENTE_ACEPTACION: ["Pendiente de aceptación", "aviso"],
   RECHAZADO: ["Rechazado", "peligro"],
   SIN_ASIGNAR: ["Sin asignar", "aviso"],
+  CANCELADO: ["Cancelado", "peligro"],
   CUBIERTO: ["Cubierto", "exito"],
   NO_CUBIERTO: ["No cubierto", "peligro"],
   PUBLICADA: ["Publicada", "aviso"],

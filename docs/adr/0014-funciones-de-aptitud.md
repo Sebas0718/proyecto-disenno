@@ -13,10 +13,10 @@ verifica comportamiento sino una **propiedad de la arquitectura**.
 ## Decisión
 | | FF-1 Regla de dependencia | FF-2 Dominio puro |
 |-|---------------------------|-------------------|
-| Propiedad | Las importaciones van solo `api → infraestructura → aplicacion → dominio` | El dominio no toca red, archivos, base de datos, frameworks, reloj ni azar |
-| Herramienta | import-linter, contrato `layers` en `pyproject.toml` | Verificador propio con `ast` (`tests/aptitud/pureza.py`) |
+| Propiedad | Las importaciones van solo `api → infraestructura → aplicacion → dominio`, y ni `dominio` ni `aplicacion` importan frameworks o drivers externos (`fastapi`, `starlette`, `psycopg`, `pydantic`, `uvicorn`, `httpx`, `httpx2`) | El dominio no toca red, archivos, base de datos, frameworks, reloj ni azar |
+| Herramienta | import-linter, contratos `layers` y `forbidden` (`include_external_packages = true`) en `pyproject.toml` | Verificador propio con `ast` y **lista blanca** estricta (`tests/aptitud/pureza.py`) |
 | Prueba sobre el código real | `test_el_codigo_respeta_la_regla_de_dependencia` | `test_el_dominio_real_es_puro` |
-| Violación plantada | Un paquete `plantado` con el **mismo contrato**, donde el dominio importa la aplicación y la aplicación importa la infraestructura | Archivos temporales con `import socket`, `datetime.now()`, `open()`… |
+| Violación plantada | Un paquete `plantado` con los **mismos contratos**, probando `dominio → aplicacion`, `aplicacion → infraestructura` y `aplicacion → fastapi/psycopg` | Archivos temporales con módulos fuera de la lista blanca (`asyncio`, `ftplib`, `zipfile`, `pickle`, `socket`, `httpx2`…), atributos `.now`/`.today` (incluso sin llamada directa como `AHORA = datetime.now`) y puertas traseras (`open`, `exec`, `eval`, `getattr`, `__import__`) |
 | Cómo falla el build | `uv run pytest`, o el paso `lint-imports` en CI | `uv run pytest` |
 
 FF-2 usa el **árbol sintáctico** y no una búsqueda de texto. Así, un comentario o un

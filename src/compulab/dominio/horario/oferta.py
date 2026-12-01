@@ -47,9 +47,27 @@ class OfertaDeTurno:
         self._turno_id = texto_requerido(turno_id, "turno_id")
         self._laboratorio_id = texto_requerido(laboratorio_id, "laboratorio_id")
         self._ofrecido_por = texto_requerido(ofrecido_por, "ofrecido_por")
+        if not isinstance(inicio_turno, datetime):
+            raise DatoInvalido("inicio_turno debe ser un datetime.")
         self._inicio_turno = inicio_turno
         self._estado = de_tipo(estado, EstadoOferta, "estado")
-        self._candidato_id = candidato_id
+        if estado in (EstadoOferta.TOMADA, EstadoOferta.APROBADA, EstadoOferta.RECHAZADA):
+            cand = texto_requerido(candidato_id, "candidato_id")
+            if cand == self._ofrecido_por:
+                raise DatoInvalido("El candidato no puede ser quien ofreció el turno.")
+            self._candidato_id: str | None = cand
+        elif estado in (EstadoOferta.PUBLICADA, EstadoOferta.RETIRADA):
+            if candidato_id is not None:
+                raise DatoInvalido(f"Una oferta {estado.value} no puede tener candidato.")
+            self._candidato_id = None
+        else:  # VENCIDA: puede venir de PUBLICADA (sin candidato) o de TOMADA (con candidato)
+            if candidato_id is not None:
+                cand = texto_requerido(candidato_id, "candidato_id")
+                if cand == self._ofrecido_por:
+                    raise DatoInvalido("El candidato no puede ser quien ofreció el turno.")
+                self._candidato_id = cand
+            else:
+                self._candidato_id = None
 
     @property
     def id(self) -> str:
@@ -106,10 +124,31 @@ class OfertaDeTurno:
         self._estado = EstadoOferta.RETIRADA
 
     def vencer(self, ahora: datetime) -> bool:
+        """Vence PUBLICADA 24 h antes del turno, o TOMADA al iniciar el turno."""
         if self._estado is EstadoOferta.PUBLICADA and ahora >= self.limite_para_tomar:
             self._estado = EstadoOferta.VENCIDA
             return True
+        if self._estado is EstadoOferta.TOMADA and ahora >= self._inicio_turno:
+            self._estado = EstadoOferta.VENCIDA
+            return True
         return False
+
+    def cancelar_por_baja(self) -> None:
+        """Retira la oferta cuando quien ofreció el turno renuncia o es dado de baja."""
+        if self._estado not in (EstadoOferta.PUBLICADA, EstadoOferta.TOMADA):
+            raise TransicionInvalida(f"La oferta ya no está activa ({self._estado}).")
+        self._candidato_id = None
+        self._estado = EstadoOferta.RETIRADA
+
+    def liberar_candidato(self, ahora: datetime) -> None:
+        """El candidato renunció o fue dado de baja antes de aprobarse el cambio."""
+        if self._estado is not EstadoOferta.TOMADA:
+            raise TransicionInvalida("La oferta no está tomada.")
+        self._candidato_id = None
+        if ahora < self.limite_para_tomar:
+            self._estado = EstadoOferta.PUBLICADA
+        else:
+            self._estado = EstadoOferta.VENCIDA
 
     def aprobar(self) -> str:
         if self._estado is not EstadoOferta.TOMADA or self._candidato_id is None:

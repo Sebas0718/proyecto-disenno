@@ -6,9 +6,11 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
-from compulab.dominio.comun.errores import TransicionInvalida
+from compulab.dominio.comun.errores import DatoInvalido, TransicionInvalida
 from compulab.dominio.comun.validacion import de_tipo, texto_requerido
 
 
@@ -92,3 +94,20 @@ class Maquina:
 
     def __hash__(self) -> int:
         return hash(self._id)
+
+
+@dataclass(frozen=True, slots=True)
+class CambioDeEstadoMaquina:
+    """Registro histórico de cambios de estado de una máquina (para RF-22 / CU-18)."""
+
+    maquina_id: str
+    estado: EstadoMaquina
+    registrado_por: str
+    en: datetime
+
+    def __post_init__(self) -> None:
+        texto_requerido(self.maquina_id, "maquina_id")
+        de_tipo(self.estado, EstadoMaquina, "estado")
+        texto_requerido(self.registrado_por, "registrado_por")
+        if not isinstance(self.en, datetime):
+            raise DatoInvalido("La fecha del cambio de estado debe ser un datetime.")

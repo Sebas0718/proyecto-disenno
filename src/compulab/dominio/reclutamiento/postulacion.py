@@ -29,6 +29,8 @@ class Entrevista:
 
     def __post_init__(self) -> None:
         texto_requerido(self.entrevistador_id, "entrevistador_id")
+        if not isinstance(self.fecha, datetime):
+            raise DatoInvalido("La fecha de la entrevista debe ser un datetime.")
         texto_requerido(self.resultado, "resultado")
 
 
@@ -106,7 +108,12 @@ class Postulacion:
         self._entrevista = de_tipo(entrevista, Entrevista, "entrevista")
         self._estado = EstadoPostulacion.ENTREVISTADA
 
-    def admitir(self, categoria: Categoria, tope_horas_semanales: Decimal) -> Asistente:
+    def admitir(
+        self,
+        categoria: Categoria,
+        tope_horas_semanales: Decimal,
+        semestre: str | None = None,
+    ) -> Asistente:
         if self.resuelta:
             raise TransicionInvalida(f"La postulación ya fue resuelta ({self._estado}).")
         asistente = Asistente(
@@ -115,6 +122,8 @@ class Postulacion:
             categoria=categoria,
             tope_horas_semanales=tope_horas_semanales,
             disponibilidad=self._disponibilidad,
+            semestre=semestre,
+            laboratorios_ids=self._laboratorios_ids,
         )
         self._estado = EstadoPostulacion.ADMITIDA
         return asistente

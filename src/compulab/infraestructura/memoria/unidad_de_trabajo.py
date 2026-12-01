@@ -20,10 +20,13 @@ from datetime import datetime
 from types import TracebackType
 from typing import Self
 
+from compulab.dominio.comun.aviso import Aviso
 from compulab.dominio.comun.errores import (
+    AsistenciaTraslapada,
     LaboratorioYaCubierto,
     MaquinaOcupada,
     MesYaCerrado,
+    OfertaYaTomada,
     TraslapeDeTurno,
 )
 from compulab.dominio.comun.tiempo import IntervaloTiempo, Mes
@@ -35,7 +38,7 @@ from compulab.dominio.pagos.cierre import CierreMensual
 from compulab.dominio.pagos.tarifario import Tarifario
 from compulab.dominio.reclutamiento.convocatoria import Convocatoria, EstadoConvocatoria
 from compulab.dominio.reclutamiento.postulacion import Postulacion
-from compulab.dominio.reservas.laboratorio import Laboratorio, Maquina
+from compulab.dominio.reservas.laboratorio import CambioDeEstadoMaquina, Laboratorio, Maquina
 from compulab.dominio.reservas.reserva import EstadoReserva, Reserva
 
 
@@ -45,6 +48,7 @@ class AlmacenEnMemoria:
 
     laboratorios: dict[str, Laboratorio] = field(default_factory=dict)
     maquinas: dict[str, Maquina] = field(default_factory=dict)
+    cambios_maquina: list[CambioDeEstadoMaquina] = field(default_factory=list)
     asistentes: dict[str, Asistente] = field(default_factory=dict)
     turnos: dict[str, Turno] = field(default_factory=dict)
     reservas: dict[str, Reserva] = field(default_factory=dict)
@@ -54,6 +58,7 @@ class AlmacenEnMemoria:
     convocatorias: dict[str, Convocatoria] = field(default_factory=dict)
     postulaciones: dict[str, Postulacion] = field(default_factory=dict)
     ofertas: dict[str, OfertaDeTurno] = field(default_factory=dict)
+    avisos: list[Aviso] = field(default_factory=list)
     contadores: dict[str, int] = field(default_factory=dict)
 
     def siguiente_id(self, prefijo: str) -> str:
@@ -94,6 +99,20 @@ class _RepositorioMaquinas:
 
     def actualizar(self, maquina: Maquina) -> None:
         self._a.maquinas[maquina.id] = maquina
+
+    def registrar_cambio_estado(self, cambio: CambioDeEstadoMaquina) -> None:
+        self._a.cambios_maquina.append(cambio)
+
+    def cambios_estado_del_laboratorio(
+        self, laboratorio_id: str, hasta: datetime
+    ) -> list[CambioDeEstadoMaquina]:
+        maquinas_lab = {
+            m.id for m in self._a.maquinas.values() if m.laboratorio_id == laboratorio_id
+        }
+        return sorted(
+            (c for c in self._a.cambios_maquina if c.maquina_id in maquinas_lab and c.en <= hasta),
+            key=lambda c: c.en,
+        )
 
 
 class _RepositorioAsistentes:
@@ -176,6 +195,31 @@ class _RepositorioTurnos:
             and t.intervalo.fin <= ahora
         ]
 
+    def pendientes_vencidos(self, ahora: datetime) -> list[Turno]:
+        return [
+            t
+            for t in self._a.turnos.values()
+            if t.estado is EstadoTurno.PENDIENTE_ACEPTACION and t.intervalo.inicio <= ahora
+        ]
+
+    def con_entrada_abierta(self, asistente_id: str) -> list[Turno]:
+        return [
+            t
+            for t in self._a.turnos.values()
+            if t.asistente_id == asistente_id
+            and t.estado is EstadoTurno.CONFIRMADO
+            and t.entrada_real is not None
+        ]
+
+    def con_salida_olvidada(self, limite: datetime) -> list[Turno]:
+        return [
+            t
+            for t in self._a.turnos.values()
+            if t.estado is EstadoTurno.CONFIRMADO
+            and t.entrada_real is not None
+            and t.intervalo.fin <= limite
+        ]
+
     def caidos(self, ahora: datetime) -> list[Turno]:
         return [t for t in self._a.turnos.values() if t.se_cayo(ahora)]
 
@@ -194,6 +238,9 @@ class _RepositorioReservas:
 
     def siguiente_id(self) -> str:
         return self._a.siguiente_id("R")
+
+    def bloquear_estudiante(self, estudiante_id: str) -> None:
+        return None  # en memoria no hay concurrencia multi-transacción
 
     def obtener(self, reserva_id: str) -> Reserva | None:
         return self._a.reservas.get(reserva_id)
@@ -277,7 +324,21 @@ class _RepositorioAsistencias:
             if periodo.inicio <= a.trabajado.inicio < periodo.fin
         ]
 
+    def del_asistente_en(self, asistente_id: str, periodo: IntervaloTiempo) -> list[Asistencia]:
+        return [
+            a
+            for a in self._a.asistencias.values()
+            if a.asistente_id == asistente_id and _tocan(a.trabajado, periodo)
+        ]
+
     def agregar(self, asistencia: Asistencia) -> None:
+        for otra in self._a.asistencias.values():
+            if otra.asistente_id == asistencia.asistente_id and _tocan(
+                otra.trabajado, asistencia.trabajado
+            ):
+                raise AsistenciaTraslapada(
+                    "El asistente ya tiene otra asistencia que se traslapa en ese horario."
+                )
         self._a.asistencias[asistencia.id] = asistencia
 
 
@@ -379,7 +440,7 @@ class _RepositorioOfertas:
     def siguiente_id(self) -> str:
         return self._a.siguiente_id("OF")
 
-    def obtener(self, oferta_id: str) -> OfertaDeTurno | None:
+    def obtener(self, oferta_id: str, *, bloquear: bool = False) -> OfertaDeTurno | None:
         return self._a.ofertas.get(oferta_id)
 
     def activas_del_laboratorio(self, laboratorio_id: str) -> list[OfertaDeTurno]:
@@ -387,6 +448,14 @@ class _RepositorioOfertas:
             o
             for o in self._a.ofertas.values()
             if o.laboratorio_id == laboratorio_id
+            and o.estado in (EstadoOferta.PUBLICADA, EstadoOferta.TOMADA)
+        ]
+
+    def activas_del_asistente(self, asistente_id: str) -> list[OfertaDeTurno]:
+        return [
+            o
+            for o in self._a.ofertas.values()
+            if (o.ofrecido_por == asistente_id or o.candidato_id == asistente_id)
             and o.estado in (EstadoOferta.PUBLICADA, EstadoOferta.TOMADA)
         ]
 
@@ -399,11 +468,35 @@ class _RepositorioOfertas:
     def publicadas(self) -> list[OfertaDeTurno]:
         return [o for o in self._a.ofertas.values() if o.estado is EstadoOferta.PUBLICADA]
 
+    def activas_para_vencer(self) -> list[OfertaDeTurno]:
+        return [
+            o
+            for o in self._a.ofertas.values()
+            if o.estado in (EstadoOferta.PUBLICADA, EstadoOferta.TOMADA)
+        ]
+
     def agregar(self, oferta: OfertaDeTurno) -> None:
         self._a.ofertas[oferta.id] = oferta
 
     def actualizar(self, oferta: OfertaDeTurno) -> None:
         self._a.ofertas[oferta.id] = oferta
+
+    def tomar_si_publicada(self, oferta: OfertaDeTurno) -> None:
+        if oferta.id not in self._a.ofertas:
+            raise OfertaYaTomada("La oferta ya no está disponible.")
+        self._a.ofertas[oferta.id] = oferta
+
+
+class _RepositorioAvisos:
+    def __init__(self, almacen: AlmacenEnMemoria) -> None:
+        self._a = almacen
+
+    def agregar(self, aviso: Aviso) -> None:
+        self._a.avisos.append(aviso)
+
+    def de(self, destinatario_id: str, limite: int = 10) -> list[Aviso]:
+        propios = [a for a in reversed(self._a.avisos) if a.destinatario_id == destinatario_id]
+        return propios[:limite]
 
 
 class UnidadDeTrabajoEnMemoria:
@@ -411,6 +504,9 @@ class UnidadDeTrabajoEnMemoria:
         self._almacen = almacen
         self._copia: AlmacenEnMemoria | None = None
         self.confirmaciones = 0  # útil en pruebas
+
+    def intentar_bloqueo_tarea(self, clave: str) -> bool:
+        return True
 
     def __enter__(self) -> Self:
         self._copia = copy.deepcopy(self._almacen)
@@ -425,6 +521,7 @@ class UnidadDeTrabajoEnMemoria:
         self.convocatorias = _RepositorioConvocatorias(self._copia)
         self.postulaciones = _RepositorioPostulaciones(self._copia)
         self.ofertas = _RepositorioOfertas(self._copia)
+        self.avisos = _RepositorioAvisos(self._copia)
         return self
 
     def __exit__(

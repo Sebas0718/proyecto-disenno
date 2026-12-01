@@ -19,7 +19,7 @@ anterior: ese turno queda NO_CUBIERTO y sin pago.
 
 from __future__ import annotations
 
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from compulab.aplicacion.puertos import UnidadDeTrabajo
@@ -31,7 +31,12 @@ from compulab.dominio.horario.disponibilidad import BloqueDisponible, DiaSemana,
 from compulab.dominio.horario.turno import EstadoTurno, Turno
 from compulab.dominio.pagos.asistencia import Asistencia
 from compulab.dominio.pagos.tarifario import Tarifario
-from compulab.dominio.reservas.laboratorio import EstadoMaquina, Laboratorio, Maquina
+from compulab.dominio.reservas.laboratorio import (
+    CambioDeEstadoMaquina,
+    EstadoMaquina,
+    Laboratorio,
+    Maquina,
+)
 
 L, K, M, J, V, S = (
     DiaSemana.LUNES,
@@ -71,22 +76,27 @@ def _asistentes() -> list[Asistente]:
         Asistente(
             "A-01", "Pablo Rojas", Categoria.A, Decimal(10),
             Disponibilidad(_bloques(SEMANA_LABORAL, 7, 13)),
+            semestre="2026-II",
         ),
         Asistente(
             "A-02", "Sofía Herrera", Categoria.B, Decimal(12),
             Disponibilidad(_bloques(SEMANA_LABORAL, 12, 21) + _bloques((S,), 8, 14)),
+            semestre="2026-II",
         ),
         Asistente(
             "A-03", "Marco Ulate", Categoria.A, Decimal(8),
             Disponibilidad(_bloques((K, J), 8, 20)),
+            semestre="2026-II",
         ),
         Asistente(
             "A-04", "Valeria Núñez", Categoria.B, Decimal(15),
             Disponibilidad(_bloques(SEMANA_LABORAL, 8, 17)), EstadoAsistente.RENUNCIO,
+            semestre="2026-II",
         ),
         Asistente(
             "A-05", "Jorge Pérez", Categoria.A, Decimal(10),
             Disponibilidad(_bloques(SEMANA_LABORAL, 7, 22)),
+            semestre="2026-II",
         ),
     ]  # fmt: skip
 
@@ -101,10 +111,25 @@ PATRON_SEMANAL = (
 )
 
 
-def cargar_datos_demo(uow: UnidadDeTrabajo, hoy: date) -> bool:
-    """Carga los datos si el almacén está vacío. Devuelve True si cargó algo."""
+def cargar_datos_demo(uow: UnidadDeTrabajo, momento: date | datetime) -> bool:
+    """Carga los datos si el almacén está vacío. Devuelve True si cargó algo.
+
+    Acepta ``datetime`` (preferido, para clasificar los turnos de hoy según la hora
+    actual sin generar avisos falsos de "no cubierto") o ``date`` (equivalente a las 00:00).
+    """
     if uow.laboratorios.listar():
         return False
+
+    if isinstance(momento, datetime):
+        ahora = momento
+        hoy = momento.date()
+    else:
+        hoy = momento
+        ahora = datetime.combine(momento, time.min)
+
+    mes_anterior = Mes.de(hoy.replace(day=1) - timedelta(days=1))
+    desde = SemanaISO.de(mes_anterior.primer_dia).lunes
+    hasta = SemanaISO.de(hoy).lunes + timedelta(days=14)
 
     laboratorios = [
         Laboratorio("LAB-1", "Laboratorio 1", "Campus Central Cartago"),
@@ -116,10 +141,19 @@ def cargar_datos_demo(uow: UnidadDeTrabajo, hoy: date) -> bool:
         uow.laboratorios.agregar(laboratorio)
         for m in range(1, 9):
             codigo = f"L{numero}-{m:02d}"
-            estado = EstadoMaquina.FUERA_DE_SERVICIO if (numero, m) == (1, 8) else None
-            uow.maquinas.agregar(
-                Maquina(f"M-{codigo}", laboratorio.id, codigo, estado or EstadoMaquina.EN_SERVICIO)
+            estado = (
+                EstadoMaquina.FUERA_DE_SERVICIO
+                if (numero, m) == (1, 8)
+                else EstadoMaquina.EN_SERVICIO
             )
+            maquina = Maquina(f"M-{codigo}", laboratorio.id, codigo, estado)
+            uow.maquinas.agregar(maquina)
+            if estado is EstadoMaquina.FUERA_DE_SERVICIO:
+                uow.maquinas.registrar_cambio_estado(
+                    CambioDeEstadoMaquina(
+                        maquina.id, estado, COORDINADOR_SOPORTE, datetime.combine(desde, time(8, 0))
+                    )
+                )
 
     for asistente in _asistentes():
         uow.asistentes.agregar(asistente)
@@ -138,9 +172,6 @@ def cargar_datos_demo(uow: UnidadDeTrabajo, hoy: date) -> bool:
     )
 
     # Turnos desde la semana del día 1 del mes anterior hasta el fin de la semana próxima.
-    mes_anterior = Mes.de(hoy.replace(day=1) - timedelta(days=1))
-    desde = SemanaISO.de(mes_anterior.primer_dia).lunes
-    hasta = SemanaISO.de(hoy).lunes + timedelta(days=14)
     ultimo_viernes = max(
         d for d in _dias(mes_anterior.primer_dia, hoy.replace(day=1)) if d.weekday() == V
     )
@@ -153,11 +184,20 @@ def cargar_datos_demo(uow: UnidadDeTrabajo, hoy: date) -> bool:
             contador += 1
             intervalo = IntervaloTiempo.en_dia(dia, time(inicio), time(fin))
             asignado_por = "CL-1" if laboratorio_id == "LAB-1" else "SOP-1"
-            if dia >= hoy:
+            if intervalo.inicio > ahora:
                 uow.turnos.agregar(
                     Turno(
                         f"TS-{contador}", laboratorio_id, asistente_id, intervalo,
                         EstadoTurno.CONFIRMADO, asignado_por,
+                    )
+                )  # fmt: skip
+                continue
+            if intervalo.inicio <= ahora < intervalo.fin:
+                # Turno en curso ahora mismo: ya tiene marca de entrada para no aparecer caído.
+                uow.turnos.agregar(
+                    Turno(
+                        f"TS-{contador}", laboratorio_id, asistente_id, intervalo,
+                        EstadoTurno.CONFIRMADO, asignado_por, intervalo.inicio,
                     )
                 )  # fmt: skip
                 continue

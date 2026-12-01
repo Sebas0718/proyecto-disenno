@@ -21,6 +21,8 @@ class LiberarReservasNoPresentadas:
         ahora = self._reloj.ahora()
         liberadas = 0
         with self._fabrica_uow() as uow:
+            if not uow.intentar_bloqueo_tarea("liberar_reservas"):
+                return 0
             for reserva in uow.reservas.sin_presentarse(ahora):
                 if reserva.liberar_por_ausencia(ahora):
                     uow.reservas.actualizar(reserva)

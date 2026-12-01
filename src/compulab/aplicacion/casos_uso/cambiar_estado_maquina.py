@@ -19,7 +19,7 @@ from compulab.aplicacion.puertos import (
 )
 from compulab.dominio.comun.errores import NoAutorizado
 from compulab.dominio.comun.tiempo import IntervaloTiempo
-from compulab.dominio.reservas.laboratorio import EstadoMaquina
+from compulab.dominio.reservas.laboratorio import CambioDeEstadoMaquina, EstadoMaquina
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,9 +76,15 @@ class CambiarEstadoMaquina:
             if comando.en_servicio:
                 maquina.marcar_reparada()
                 uow.maquinas.actualizar(maquina)
+                uow.maquinas.registrar_cambio_estado(
+                    CambioDeEstadoMaquina(maquina.id, maquina.estado, solicitante.id, ahora)
+                )
             else:
                 maquina.marcar_fuera_de_servicio()
                 uow.maquinas.actualizar(maquina)
+                uow.maquinas.registrar_cambio_estado(
+                    CambioDeEstadoMaquina(maquina.id, maquina.estado, solicitante.id, ahora)
+                )
                 for reserva in uow.reservas.activas_futuras_de_maquina(maquina.id, ahora):
                     reserva.cancelar()
                     uow.reservas.actualizar(reserva)

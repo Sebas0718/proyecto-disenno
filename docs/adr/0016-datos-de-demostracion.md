@@ -15,13 +15,7 @@ la semana siguiente no habría turnos futuros para reservar.
   - turnos nocturnos y de fin de semana;
 - un turno pendiente de aceptación.
 
-Los turnos que ya pasaron quedan **coherentes con las tareas periódicas**: los trabajados
-quedan CUBIERTOS, con su marca de entrada, y el que nadie cubrió queda NO_CUBIERTO. Si
-quedaran CONFIRMADOS sin entrada, la tarea de CU-13 los marcaría a todos como no
-cubiertos al arrancar y llenaría de avisos falsos a los coordinadores (lo comprueba
-`tests/aplicacion/test_datos_demo.py`). Los identificadores de la demo usan prefijos que
-no usan las secuencias de la base (`TS-`, `AS-`, `TAR-DEMO`), para que lo que se cree
-después no choque con ellos.
+Los turnos que ya pasaron (clasificados con la hora exacta `ahora`, no solo la fecha) quedan **coherentes con las tareas periódicas**: los que ya terminaron (`intervalo.fin <= ahora`) quedan CUBIERTOS, con su marca de entrada, el que nadie cubrió queda NO_CUBIERTO y el turno en curso en ese instante (`inicio <= ahora < fin`) queda CONFIRMADO con su marca de entrada para no aparecer caído ni cerrar el laboratorio. Si quedaran CONFIRMADOS sin entrada, la tarea de CU-13 los marcaría como no cubiertos al arrancar y llenaría de avisos falsos a los coordinadores (lo comprueba `tests/aplicacion/test_datos_demo.py`, incluso arrancando en la tarde a las 16:00). Los identificadores de la demo usan prefijos que no usan las secuencias de la base (`TS-`, `AS-`, `TAR-DEMO`), para que lo que se cree después no choque con ellos.
 
 Se cargan **con los mismos repositorios** del sistema, tanto en memoria como en
 PostgreSQL, así que hay una sola fuente de verdad para los datos de ejemplo.
